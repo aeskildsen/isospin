@@ -14,7 +14,7 @@ The name is the `name` of a `[[native]]` table in `supercollider.toml` (or in `t
 
 1. Downloads the Mull 0.39.1 packages for LLVM 20 and Ubuntu 24.04 into `build/mutation/dl/` and checks their SHA-256.
 2. Starts a throwaway `ubuntu:24.04` container (podman, else docker) with the repository mounted read only, and installs `clang-20` and Mull in it. Nothing is installed on the host.
-3. Builds each test program of the UGen with the core sources and Mull's compiler plugin, and runs Mull on each program in the order of the manifest. The programs share a result cache: a mutant that one program kills stays killed, and the next program runs only the mutants that are still alive. A fuzz test (a test with `fuzz` in its name) gets 3000 sets as its first argument.
+3. Builds each test program of the UGen with the core sources and Mull's compiler plugin, and runs Mull on each program in the order of the manifest. The programs share a result cache: a mutant that one program kills stays killed, and the next program runs only the mutants that are still alive. A fuzz test (a test with `fuzz` in its name) gets 3000 sets as its first argument. Each program is linked with `getenv_cache.cpp` (see Run time).
 
 Only the core sources and the headers in the UGen folder are mutated.
 
@@ -22,10 +22,11 @@ Only the core sources and the headers in the UGen folder are mutated.
 
 In `build/mutation/<name>/`:
 
-- `summary.txt`: the count of surviving mutants after all tests.
-- `reports/<last test>.txt`: each surviving mutant, with file, line and change.
-- `reports/<last test>.html`: the same as an interactive page (Mutation Testing Elements).
-- `reports/<test>.*` and `logs/<test>.log` for each test program.
+- `summary.txt`: the counts after all test programs.
+- `survivors.txt`: each mutant that no test program caught, with file, line, column, mutator and change.
+- `reports/<test>.html`, `.txt` and `.json` and `logs/<test>.log` for each test program.
+
+A mutant is caught if a test program fails with it or runs until the timeout. `summary.py` combines the reports of all programs: the report of the last program alone is not the result. Mull's cache keeps only the killed mutants, so a mutant that made an earlier program time out runs again in the next one, and a weaker test (for example a fuzz test that only checks for finite output) can report it as survived.
 
 ## Reading the result
 
@@ -33,4 +34,8 @@ A score of 100 % is not the goal. Some mutants are equivalent: they do not chang
 
 ## Run time
 
-The run time depends on how long the tests run, not on the size of the code: each mutant runs a test program from start to end. On 12 CPUs, Pulsar (320 mutants, tests of a few seconds) takes about 7 minutes. SuperPos (541 mutants, a core test of about 45 s) took about 2.5 hours; nearly all of it is `superpos_core_test`. Mutants that make a test loop forever run until the timeout (120 s).
+The run time depends on how long the tests run, not on the size of the code: each mutant runs a test program from start to end. Mutants that make a test loop forever run until the timeout (120 s).
+
+The code that Mull adds calls `getenv()` each time a mutation point runs, to find if the mutant is on. In a loop for each sample this makes a DSP test much slower: `superpos_core_test` takes 0.5 s in a plain build and 45 s in a Mull build. `getenv_cache.cpp` replaces `getenv()` in the test programs with one that keeps its results; the same test then takes 9 s. A SuperPos run with and without it gave the same 162 surviving mutants.
+
+On 12 CPUs (2026-11-21): Pulsar (320 mutants) takes about 3 minutes, SuperPos (541 mutants) about 23 minutes. To make a run shorter, put the fast tests first in the `tests` list of the manifest: each program runs only the mutants that the programs before it did not kill.

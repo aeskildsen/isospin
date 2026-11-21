@@ -58,13 +58,14 @@ core = ["superpos_core.cpp"]
 plugin = ["SuperPos.cpp", "SuperPosLive.cpp"]
 classes = ["IsoSuperPos.sc", "IsoSuperPosLive.sc"]
 load = "SuperPos_Load"
-tests = ["test/superpos_core_test.cpp", "test/superpos_live_test.cpp", "test/superpos_fuzz.cpp"]
+tests = ["test/superpos_math_test.cpp", "test/superpos_core_test.cpp", "test/superpos_live_test.cpp", "test/superpos_fuzz.cpp"]
 fuzz = ["test/superpos_fuzz_target.cpp"]
 notice = """\
-`superpos_core.cpp` adapts code from SuperCollider (Copyright (c) 2002 James \
-McCartney, GPL-2.0-or-later, used under GPL-3.0) and from Mutable Instruments \
-Clouds (Copyright 2014 Emilie Gillet, MIT). The notice at the top of that file \
-gives the details and the MIT licence text."""
+`superpos_core.cpp` and `superpos_math.h` adapt code from SuperCollider \
+(Copyright (c) 2002 James McCartney, GPL-2.0-or-later, used under GPL-3.0), and \
+`superpos_core.cpp` also from Mutable Instruments Clouds (Copyright 2014 Emilie \
+Gillet, MIT). The notice at the top of each file gives the details and the MIT \
+licence text."""
 
 [[native]]
 name = "Pulsar"

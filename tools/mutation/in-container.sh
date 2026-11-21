@@ -18,7 +18,7 @@ apt-get install -y -qq clang-20 libclang-cpp20 libllvm20 python3 >/dev/null 2>&1
 dpkg -i /dl/Mull-0.39.1-ubuntu-amd64-24.04.deb /dl/Mull-20-0.39.1-LLVM-20.1.2-ubuntu-amd64-24.04.deb >/dev/null
 
 cd /work
-rm -rf build reports logs summary.txt
+rm -rf build reports logs summary.txt survivors.txt
 mkdir -p build reports logs
 
 # The UGen folder, its core sources and its tests, from the manifest.
@@ -38,6 +38,9 @@ eval "$(python3 -I /src/tools/mutation/ugen.py /src "$name")"
 flags=(-std=c++17 -O1 -g -grecord-command-line -fpass-plugin=/usr/lib/mull-ir-frontend-20
 	-I"$DIR" -I/src/native/include)
 core_objects=()
+# Not mutated: the getenv() that keeps its results (see getenv_cache.cpp).
+clang++-20 -std=c++17 -O2 -c /src/tools/mutation/getenv_cache.cpp -o build/getenv_cache.o
+core_objects+=(build/getenv_cache.o)
 for core in "${CORE[@]}"; do
 	obj="build/core_$(basename "$core").o"
 	clang++-20 "${flags[@]}" -c "$DIR/$core" -o "$obj"
@@ -46,10 +49,10 @@ done
 
 # Each test program in the order of the manifest. The cache is shared, so a
 # mutant that one program kills stays killed; the next program runs only the
-# mutants that are still alive. The report of the last program is the result.
+# mutants that are still alive. summary.py combines the reports of all programs.
 # A fuzz test (a test whose name has "fuzz") gets the number of sets as its
 # first argument: its default run is too long to repeat for each mutant.
-last=""
+reports=()
 for test in "${TESTS[@]}"; do
 	exe="build/$(basename "$test" .cpp)"
 	clang++-20 "${flags[@]}" -c "$DIR/$test" -o "$exe.o"
@@ -63,12 +66,12 @@ for test in "${TESTS[@]}"; do
 		--reporters IDE --reporters Elements --report-dir reports --report-name "$label" \
 		"$exe" "${args[@]}" >"logs/$label.log" 2>&1 || true
 	grep -E "Surviving mutants|No mutants|error" "logs/$label.log" | tail -2 || true
-	last=$label
+	reports+=("reports/$label.json")
 done
 
 {
 	echo "Mutation testing of $name (Mull 0.39.1, clang-20, cxx_all), $(date -u +%Y-%m-%d)"
 	echo "Tests, in this order: ${TESTS[*]}"
-	python3 -I /src/tools/mutation/summary.py "reports/$last.json" || true
-	echo "Survivors: reports/$last.txt; HTML report: reports/$last.html"
+	python3 -I /src/tools/mutation/summary.py survivors.txt "${reports[@]}" || true
+	echo "Survivors: survivors.txt; reports of each test program: reports/<test>.html"
 } | tee summary.txt
