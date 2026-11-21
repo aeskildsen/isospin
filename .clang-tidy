@@ -1,0 +1,32 @@
+# The clang-tidy checks of the hand-written UGens (scripts/check-native.py
+# runs them on the DSP core and wrapper sources). Each finding is an error.
+#
+# The selection:
+#   bugprone-*        code that is often a bug (wrong sizeof, integer division
+#                     in a float context, narrowing conversions, and others).
+#   clang-analyzer-*  the Clang Static Analyzer: null pointers, use of
+#                     uninitialised values, memory faults along each path.
+#   performance-*     copies and conversions that cost time.
+#   cppcoreguidelines-pro-type-member-init
+#                     a member that a constructor does not initialise.
+#   misc-redundant-expression, misc-unused-*
+#                     expressions with no effect and unused names.
+#
+# Not selected: the checks for array indices and pointer arithmetic
+# (cppcoreguidelines-pro-bounds-*), and the check for an int product used as
+# an index (bugprone-implicit-widening-of-multiplication-result). DSP code
+# works on buffers through pointers and small indices; the sanitizers and
+# fuzz targets check those accesses, and signed overflow, at run time.
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-implicit-widening-of-multiplication-result,
+  clang-analyzer-*,
+  performance-*,
+  cppcoreguidelines-pro-type-member-init,
+  misc-redundant-expression,
+  misc-unused-*
+WarningsAsErrors: '*'
+# Findings in the isospin headers too; not in system headers.
+HeaderFilterRegex: '.*/native/.*'

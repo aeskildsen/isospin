@@ -111,18 +111,18 @@ SUPERPOS_INLINE double loopPosition(double in, double hi) {
 // The trigger output for the current phase. When the phase passes 1 (or 0
 // for a negative increment), it wraps and the trigger is 1. As Impulse.
 float wrapTrigger(double inc, double& phase) {
-    if (inc < 0.f) {
-        if (phase <= 0.f) {
-            phase += 1.f;
-            if (phase <= 0.f)
+    if (inc < 0.) {
+        if (phase <= 0.) {
+            phase += 1.;
+            if (phase <= 0.)
                 phase -= std::ceil(phase);
             return 1.f;
         }
         return 0.f;
     }
-    if (phase >= 1.f) {
-        phase -= 1.f;
-        if (phase >= 1.f)
+    if (phase >= 1.) {
+        phase -= 1.;
+        if (phase >= 1.)
             phase -= std::floor(phase);
         return 1.f;
     }
@@ -190,13 +190,13 @@ float fold(float in, float lo, float hi) {
         return lo + (hi - lo) * 0.5f;
     if (in >= lo && in <= hi)
         return in;
-    const double range = static_cast<double>(hi) - lo;
+    const double range = static_cast<double>(hi) - static_cast<double>(lo);
     const double range2 = range + range;
-    const double x = static_cast<double>(in) - lo;
+    const double x = static_cast<double>(in) - static_cast<double>(lo);
     double c = x - range2 * std::floor(x / range2);
     if (c >= range)
         c = range2 - c;
-    return static_cast<float>(c + lo);
+    return static_cast<float>(c + static_cast<double>(lo));
 }
 
 // A finite control, or 0.
@@ -266,7 +266,7 @@ int playGrain(Grain& g, const BufferView& buf, float* left, float* right, int co
 
 } // namespace
 
-void Random::seed(uint32_t a, uint32_t b, uint32_t c) {
+void Random::seed(uint32_t a, uint32_t b, uint32_t c) ISOSPIN_NONBLOCKING {
     // Each component needs a minimum value, or it stays at zero.
     s1 = a < 2u ? 1243598713u : a;
     s2 = b < 8u ? 3093459404u : b;
@@ -286,7 +286,7 @@ void FileSource::begin(const BufferView& buf, double sampleDur, int) {
     mFrames = static_cast<float>(buf.frames);
     mFramesRecip = buf.frames > 0 ? 1.f / mFrames : 0.f;
     const float rateScale = static_cast<float>(buf.sampleRate * sampleDur);
-    double rate = static_cast<float>(mPointerRate * rateScale);
+    double rate = static_cast<double>(static_cast<float>(mPointerRate * rateScale));
     // An infinite or NaN rate stops the pointer, as it would make the pointer
     // NaN for good.
     if (!std::isfinite(rate))
@@ -306,16 +306,16 @@ double FileSource::place(const BufferView& buf, bool scattered, double scatterFr
     // The product is in float, as GrainBuf computes it. It cannot overflow,
     // because pos is in [0, 1].
     const float phase = pos * static_cast<float>(buf.frames);
-    return phase;
+    return static_cast<double>(phase);
 }
 
-void LiveSource::setInput(const float* in, int inStep, float* data, float freeze, float position) {
+void LiveSource::setInput(const float* in, int inStep, float* data, float freeze, float position) ISOSPIN_NONBLOCKING {
     mIn = in;
     mInStep = inStep;
     mData = data;
     // NaN does not freeze.
     mFrozen = freeze >= 0.5f;
-    mPosition = unitRange(position);
+    mPosition = static_cast<double>(unitRange(position));
 }
 
 void LiveSource::begin(const BufferView& buf, double, int n) {
@@ -349,7 +349,7 @@ double LiveSource::place(const BufferView& buf, bool scattered, double scatterFr
     const double frames = buf.frames;
     const double headSpeed = mFrozen ? 0.0 : 1.0;
     // The head at this sample. Frame head - 1 is the newest input.
-    const double head = mHeadStart + (mFrozen ? 0 : std::max(0, mTick));
+    const double head = static_cast<double>(mHeadStart + static_cast<uint32_t>(mFrozen ? 0 : std::max(0, mTick)));
     // The change of the distance over the whole grain.
     const double drift = (headSpeed - rate) * length;
     const double lo = kMinDistance - std::min(0.0, drift);
@@ -377,10 +377,11 @@ double LiveSource::samplesBeforeCross(const BufferView& buf, double phase, doubl
         return (hi - distance) / speed;
     if (speed < 0.)
         return (lo - distance) / speed;
-    return INFINITY;
+    return HUGE_VAL;
 }
 
-template <class Source> void Engine<Source>::init(Grain* pool, int maxGrains, double sampleRate, int blockSize) {
+template <class Source>
+void Engine<Source>::init(Grain* pool, int maxGrains, double sampleRate, int blockSize) ISOSPIN_NONBLOCKING {
     mPool = pool;
     mMaxGrains = std::max(0, maxGrains);
     mDropped = 0;
@@ -413,8 +414,8 @@ template <class Source> void Engine<Source>::applyLevel(float* left, float* righ
     double gain = mGain;
     for (int i = 0; i < n; ++i) {
         gain += mGainCoef * (gainTarget - gain);
-        left[i] = static_cast<float>(left[i] * gain);
-        right[i] = static_cast<float>(right[i] * gain);
+        left[i] = static_cast<float>(static_cast<double>(left[i]) * gain);
+        right[i] = static_cast<float>(static_cast<double>(right[i]) * gain);
     }
     if (keepState) {
         mGrainCount = count;
@@ -428,17 +429,17 @@ template <class Source> double Engine<Source>::nextIntervalScale(float regularit
     // An exponential value with a mean of 1. 1 - u is in (0, 1], so the
     // logarithm is finite.
     const double e = -std::log(1.0 - mRandom.uniform());
-    const double r = regularity;
+    const double r = static_cast<double>(regularity);
     return 1.0 / std::max(kMinIntervalScale, (1.0 - r) + r * e);
 }
 
 template <class Source>
-void Engine<Source>::prime(const BufferView& buf, const Controls& c, float* left, float* right) {
+void Engine<Source>::prime(const BufferView& buf, const Controls& c, float* left, float* right) ISOSPIN_NONBLOCKING {
     advance(buf, c, left, right, 1, false);
 }
 
 template <class Source>
-void Engine<Source>::process(const BufferView& buf, const Controls& c, float* left, float* right, int n) {
+void Engine<Source>::process(const BufferView& buf, const Controls& c, float* left, float* right, int n) ISOSPIN_NONBLOCKING {
     advance(buf, c, left, right, n, true);
 }
 
@@ -462,7 +463,7 @@ void Engine<Source>::advance(const BufferView& buf, const Controls& c, float* le
     // new value.
     const float trigFreq = c.overlap / c.grainDur;
     const float freqMul = static_cast<float>(mSampleDur);
-    double inc = static_cast<float>(trigFreq * freqMul);
+    double inc = static_cast<double>(static_cast<float>(trigFreq * freqMul));
     // A grainDur of 0, or an infinite or NaN control, gives no trigger. The
     // trigger state stays finite, so the cloud starts again when the controls
     // are valid.
@@ -486,7 +487,7 @@ void Engine<Source>::advance(const BufferView& buf, const Controls& c, float* le
         float trig = wrapTrigger(prevInc, trigPhase);
         if (trig > 0.f) {
             mTrigScale = nextIntervalScale(regularity);
-            if (probability < 1.f && !(mRandom.uniform() < probability))
+            if (probability < 1.f && !(mRandom.uniform() < static_cast<double>(probability)))
                 trig = 0.f;
         }
         prevInc += incSlope;
@@ -581,11 +582,11 @@ void Engine<Source>::startGrain(const BufferView& buf, const Controls& c, float*
     const float scatter = finiteOrZero(c.scatter);
     // TRand.ar(0, scatter * SampleRate.ir): frames at the server rate.
     if (scatter != 0.f)
-        start.scatter = mRandom.uniform() * scatter * mSampleRate;
+        start.scatter = mRandom.uniform() * static_cast<double>(scatter) * mSampleRate;
     const float spread = unitRange(c.stereoSpread);
     float pan = finiteOrZero(c.pan);
     if (spread > 0.f)
-        pan = static_cast<float>(pan - spread + mRandom.uniform() * 2. * spread);
+        pan = static_cast<float>(static_cast<double>(pan - spread) + mRandom.uniform() * 2. * static_cast<double>(spread));
     start.pan = fold(pan, -1.f, 1.f);
 
     const float bufRateScale = mSource.rateScale(buf, mSampleDur);
@@ -595,8 +596,8 @@ void Engine<Source>::startGrain(const BufferView& buf, const Controls& c, float*
     // The product is in float, as GrainBuf computes it. If it overflows, it
     // is infinite, and the check below drops the grain.
     const float rate32 = ratio * bufRateScale;
-    const double rate = rate32;
-    double counter = c.grainDur * mSampleRate;
+    const double rate = static_cast<double>(rate32);
+    double counter = static_cast<double>(c.grainDur) * mSampleRate;
     counter = std::max(4., counter);
     counter = std::min(mMaxGrainSamples, counter);
     const double phase = mSource.place(buf, scatter != 0.f, start.scatter, rate, counter);

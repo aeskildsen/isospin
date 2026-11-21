@@ -14,6 +14,12 @@ Contributions are welcome and appreciated.
 
 Each SuperCollider class of isospin starts with `Iso` and a capital letter: `IsoWoodbar`, `IsoPulsar`. Then the classes do not have the same names as the classes of other extensions. `scripts/build-sc-static.py` gives each Faust UGen this prefix, and it stops if a hand-written UGen has a class without it. Give the Pd externals and the CLAP plugins the same prefix when they are added.
 
+## Hand-written C++ UGens
+
+Each hand-written UGen has tests for its DSP core, among them a fuzz test, and the build checks run them (see the README). The checks show that the core is safe to run; they do not show that the tests catch a wrong result.
+
+So, when a UGen is new, or when its DSP core changes substantially, run mutation testing once before the release: `just mutation <name>` (see `tools/mutation/README.md`). Then go through the surviving mutants. Where they show behaviour that matters (the sound, the limits, the handling of bad values) and that no test pins down, add tests. Where they do not matter, say why. Give the result in the pull request: the number of mutants, the survivors, and what you did about them.
+
 ## AI-assisted contributions
 
 You may use AI assistance for code, documentation, and GitHub communication. Every contribution must have a responsible person in the loop who reviews and understands it before submission and remains accountable for it.

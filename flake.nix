@@ -46,7 +46,9 @@
                 gh
                 just
                 # The isospin build: Faust, Python for the scripts (standard
-                # library only), and a C++ compiler for scripts/check-native.py.
+                # library only), and GCC and Clang for scripts/check-native.py.
+                # Clang gives RealtimeSanitizer and libFuzzer; clang-tools
+                # gives clang-tidy.
                 # The scripts import md2misc from the external/md2misc
                 # submodule. md2misc also needs only the standard library.
                 # CMake builds the loadable plugin (scripts/build-sc-plugin.py).
@@ -55,9 +57,17 @@
                 faust
                 (python3.withPackages (ps: [ ps.numpy ]))
                 gcc
+                clang
+                clang-tools
                 cmake
               ]
               ++ (if tailorPkgs ? tailor then [ tailorPkgs.tailor ] else [ ]);
+            # The setup hook of clang sets CC and CXX to Clang. Keep GCC as the
+            # default compiler (CMake reads CXX), as before clang was in the
+            # shell. scripts/check-native.py uses GXX and CLANGXX.
+            shellHook = ''
+              export CC=gcc CXX=g++
+            '';
           };
         }
       );

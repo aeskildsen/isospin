@@ -20,7 +20,9 @@
 # A hand-written C++ UGen: one [[native]] table. The release gets its sources
 # and the headers of its folder in src/<name>/, without change. See
 # native/include/isospin/sc_plugin_table.h for the rules of the wrapper
-# source; tests/fixtures/native/fixture is a small example.
+# source, and native/include/isospin/realtime.h for the mark of the functions
+# that run on the audio thread; tests/fixtures/native/fixture is a small
+# example.
 #
 # name:    the folder name in the output (src/<name>/).
 # dir:     the folder of the UGen.
@@ -32,6 +34,10 @@
 # tests:   test programs, relative to dir, usually in its test/ folder. Each
 #          is built with the core sources and the sanitizers and must exit
 #          with 0 (scripts/check-native.py). They are not in the release.
+# fuzz:    optional. libFuzzer targets, relative to dir: sources that define
+#          LLVMFuzzerTestOneInput and no main(). Each is built with Clang,
+#          the core sources and the sanitizers, and runs for a fixed time
+#          (scripts/check-native.py). They are not in the release.
 # notice:  optional. A sentence for NOTICE.md, for example about code that
 #          the UGen adapts from other projects and their licences.
 #
@@ -53,6 +59,7 @@ plugin = ["SuperPos.cpp", "SuperPosLive.cpp"]
 classes = ["IsoSuperPos.sc", "IsoSuperPosLive.sc"]
 load = "SuperPos_Load"
 tests = ["test/superpos_core_test.cpp", "test/superpos_live_test.cpp", "test/superpos_fuzz.cpp"]
+fuzz = ["test/superpos_fuzz_target.cpp"]
 notice = """\
 `superpos_core.cpp` adapts code from SuperCollider (Copyright (c) 2002 James \
 McCartney, GPL-2.0-or-later, used under GPL-3.0) and from Mutable Instruments \
@@ -66,7 +73,8 @@ core = ["pulsar_core.cpp"]
 plugin = ["Pulsar.cpp"]
 classes = ["IsoPulsar.sc"]
 load = "Pulsar_Load"
-tests = ["test/pulsar_core_test.cpp"]
+tests = ["test/pulsar_core_test.cpp", "test/pulsar_fuzz.cpp"]
+fuzz = ["test/pulsar_fuzz_target.cpp"]
 notice = """\
 `pulsar_core.cpp` adapts code from SuperCollider (Copyright (c) 2002 James \
 McCartney, GPL-2.0-or-later, used under GPL-3.0). The notice at the top of \

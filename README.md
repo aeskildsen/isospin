@@ -65,11 +65,20 @@ For your own use, `just sc-plugin` builds and checks the plugin in `build/sc-plu
 
 ### Hand-written C++ UGens
 
-A UGen can also be hand-written C++ (a `[[native]]` table in `supercollider.toml`; the comments there give the fields). The release gets its sources without change. Keep the DSP core apart from the UGen wrapper: the core uses no SuperCollider headers, so that test programs can run it under the sanitizers. The wrapper includes `isospin/sc_plugin_table.h`, which makes the same source work in SuperSonic (more than one engine in a process) and with stock scsynth headers. `tests/fixtures/native/fixture` is a small example.
+A UGen can also be hand-written C++ (a `[[native]]` table in `supercollider.toml`; the comments there give the fields). The release gets its sources without change. Keep the DSP core apart from the UGen wrapper: the core uses no SuperCollider headers, so that test programs can run it under the sanitizers. The wrapper includes `isospin/sc_plugin_table.h`, which makes the same source work in SuperSonic (more than one engine in a process) and with stock scsynth headers. Mark each core function that runs on the audio thread with `ISOSPIN_NONBLOCKING` from `isospin/realtime.h`: such a function must not allocate, lock or block, and the checks below test this. `tests/fixtures/native/fixture` is a small example.
 
 ### Build checks
 
-`scripts/check-native.py` makes a development build and compiles every UGen source two ways: against stock SuperCollider headers (linked into a loadable scsynth plugin) and against SuperSonic's headers with the defines of its engine. Then it runs the tests of the hand-written UGens with AddressSanitizer and UndefinedBehaviorSanitizer (with `float-cast-overflow`). IsoSuperPos has a fuzz test among them, `native/superpos/test/superpos_fuzz.cpp`; the checks run it with 10⁵ parameter sets and seed 1, and `superpos_fuzz <sets> <seed>` gives a longer run. By default it uses `tests/fixtures/supercollider.toml`, which has a hand-written test UGen next to woodbar; `--manifest supercollider.toml` checks the release list.
+`scripts/check-native.py` makes a development build and compiles every UGen source with GCC and with Clang, two ways each: against stock SuperCollider headers (linked into a loadable scsynth plugin) and against SuperSonic's headers with the defines of its engine. The hand-written sources compile with strict warnings, among them the warnings for implicit conversions that change a value or its precision. With Clang, `-Wfunction-effects` stops the build when a function marked `ISOSPIN_NONBLOCKING` calls a function that Clang cannot show to be nonblocking. Then, for the hand-written UGens, it:
+
+- runs the tests with AddressSanitizer and UndefinedBehaviorSanitizer (with `float-cast-overflow`) and the assertions of the hardened C++ standard library (`_GLIBCXX_ASSERTIONS`);
+- runs the tests again with RealtimeSanitizer, which stops a test when a marked function calls `malloc`, `free`, a lock or another call that can block;
+- runs each libFuzzer target (`fuzz` in the manifest) for a fixed time (`--fuzz-time`, default 30 s). libFuzzer is a coverage-guided fuzzer: it changes its inputs to reach new branches of the core. The corpus and any input that fails stay in `build/fuzz/<target>/`;
+- runs clang-tidy on the core and wrapper sources, with the checks of `.clang-tidy`.
+
+Each hand-written UGen has a fuzz test among its tests (`native/superpos/test/superpos_fuzz.cpp`, `native/pulsar/test/pulsar_fuzz.cpp`); the checks run it with seed 1, and `<program> <sets> <seed>` gives a longer run. The libFuzzer target of each UGen uses the same parameter sets and checks. By default the script uses `tests/fixtures/supercollider.toml`, which has a hand-written test UGen next to woodbar; `--manifest supercollider.toml` checks the release list. `just fuzz [seconds]` runs the libFuzzer targets of the release list for longer (default 600 s each).
+
+Mutation testing checks how well the tests of a UGen catch wrong results: `just mutation <name>` runs [Mull](https://github.com/mull-project/mull) on the DSP core in a throwaway container (see `tools/mutation/README.md`). It is not part of the checks; CONTRIBUTING.md says when to run it.
 
 ```sh
 python3 -I scripts/check-native.py \
@@ -79,7 +88,7 @@ python3 -I scripts/check-native.py \
 
 `scripts/check-help.py` renders each help page with SCDoc (SuperCollider 3.14 or later) and compiles the code of the page. Without `sclang` it is skipped.
 
-The workflow `.github/workflows/check.yml` runs both checks on each pull request (`check-native.py` for both lists), with the headers of SuperCollider 3.14.1 and SuperSonic v0.97.0. Needs a C++17 compiler with the sanitizers (GCC from the same nixpkgs in CI).
+The workflow `.github/workflows/check.yml` runs both checks on each pull request (`check-native.py` for both lists), with the headers of SuperCollider 3.14.1 and SuperSonic v0.97.0. Needs GCC and Clang 20 or later with their sanitizers, and clang-tidy (from the same nixpkgs in CI, and in the Nix development shell).
 
 ## Licence
 

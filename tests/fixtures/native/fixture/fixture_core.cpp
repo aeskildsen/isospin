@@ -4,7 +4,7 @@
 
 namespace isospin_fixture {
 
-void apply_gain(const float* in, float* out, int count, float gain) {
+void apply_gain(const float* in, float* out, int count, float gain) ISOSPIN_NONBLOCKING {
     for (int i = 0; i < count; ++i)
         out[i] = in[i] * gain;
 }

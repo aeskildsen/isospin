@@ -54,6 +54,8 @@
 
 #include <cstdint>
 
+#include <isospin/realtime.h>
+
 namespace pulsar {
 
 constexpr int kTrains = 3;
@@ -114,13 +116,13 @@ struct Grain {
 class Core {
 public:
     // Call once before process(). sampleRate in Hz.
-    void init(double sampleRate);
+    void init(double sampleRate) ISOSPIN_NONBLOCKING;
     // Draws the random values of the note. Call after init() and before the
     // first process().
-    void seed(uint32_t a, uint32_t b, uint32_t c);
+    void seed(uint32_t a, uint32_t b, uint32_t c) ISOSPIN_NONBLOCKING;
     // Writes n samples (n >= 1) to left and right. One call is one block: the
     // control-rate values change once in each call.
-    void process(const Controls& controls, float* left, float* right, int n);
+    void process(const Controls& controls, float* left, float* right, int n) ISOSPIN_NONBLOCKING;
 
     // For the tests: the grains that play now, and the grains that did not
     // start because a pool was full.
@@ -130,7 +132,7 @@ public:
 private:
     struct Train {
         double phase = 1.0; // Impulse: 1 gives a trigger in the first sample
-        Grain grains[kChannels][kGrainsPerTrain];
+        Grain grains[kChannels][kGrainsPerTrain] = {};
         int active[kChannels] = {};
     };
 

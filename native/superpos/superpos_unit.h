@@ -49,7 +49,7 @@ protected:
         // NaN gives the default.
         const int poolSize = std::isnan(size) ? kDefaultGrains
                                               : static_cast<int>(std::lround(std::fmin(std::fmax(size, 1.f), kMaxGrains)));
-        mPool = static_cast<Grain*>(RTAlloc(mWorld, poolSize * sizeof(Grain)));
+        mPool = static_cast<Grain*>(RTAlloc(mWorld, static_cast<size_t>(poolSize) * sizeof(Grain)));
         if (!mPool)
             return;
         mCore.init(mPool, poolSize, sampleRate(), bufferSize());
