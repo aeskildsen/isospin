@@ -27,13 +27,15 @@ Rules for changes:
 - **The engine uses static polymorphism**, not virtual functions, so that the per-sample loop stays inline. To add a source, add a class with the interface in `superpos_core.h` and a line `template class Engine<NewSource>;` in `superpos_core.cpp`.
 - **Keep the GrainBuf order of operations.** The bit-exact match with GrainBuf (see "The same as GrainBuf" in [IsoSuperPos.md](IsoSuperPos.md)) needs the same float and double types and the same order as `Impulse`, `Phasor`, `BinaryOpUGen` and `GrainBuf` in 3.14.1, and also their constructor behaviour (`Engine::prime()`). A change that makes the code shorter can break the match. The flux-engine test shows it.
 - **No mutable global state and no dynamic initialisers.** SuperSonic can run more than one engine in a process, and its web build runs no dynamic initialisers: a `const double` from a function at namespace scope stays 0 there. Use `constexpr`. `scripts/check-native.py` stops on a dynamic initialiser.
-- **Licence.** `superpos_core.cpp` adapts code from SuperCollider (GPL) and from Clouds (MIT). Keep its notice when you copy more code from them.
+- **Licence.** `superpos_core.cpp` adapts code from SuperCollider (GPL) and from Clouds (MIT), `superpos_math.h` from SuperCollider. Keep their notices when you copy more code from them.
 
 ## Tests
 
-`scripts/check-native.py` runs the three tests under AddressSanitizer and UndefinedBehaviorSanitizer (see the main README):
+`scripts/check-native.py` runs the tests under AddressSanitizer and UndefinedBehaviorSanitizer (see the main README):
 
-- `superpos_core_test.cpp`: the window, timing, per-grain values, level, pool and the grain-length cap of the file engine.
+- `superpos_math_test.cpp`: the position helpers of `superpos_math.h` (`wrap`, `loopPosition`, `wrapTrigger`, `fold`) at their limits and more than one range outside, and the first values of `Random` against the taus88 generator (RGen).
+- `superpos_model_test.cpp`: a model of the engine, written from the description in `superpos_core.h` (the trigger, the interval, the chance, the random values, each grain with `std::sin`, the level control, the live source with its limits and fade-out). The core must give the output of the model, and the same grain counts and random values, for many controls, block sizes, sample rates and buffers, and for controls that are out of range, NaN or infinite.
+- `superpos_core_test.cpp`: the window (the Hann values bit for bit), timing, per-grain values, level, pool, the grain-length cap and `init()` of the file engine.
 - `superpos_live_test.cpp`: recording, freeze and the read limit. The input is the write number of each sample, so the output tells which frame a grain read; a step check finds a jump inside a grain.
 - `superpos_fuzz.cpp`: random and extreme controls and buffers for both sources (10⁵ sets, seed 1 in CI; `superpos_fuzz <sets> <seed>` for a longer run). It checks for sanitizer reports, NaN or infinite output, and samples above the possible peak. CI runs it with one fixed seed, so it is a regression test; to look for new failures, run `superpos_fuzz <sets> <seed>` with other seeds, which finds more than a larger set count.
 

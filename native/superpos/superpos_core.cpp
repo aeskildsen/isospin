@@ -4,9 +4,9 @@
 // Parts of this file are adapted from other projects:
 //
 // SuperCollider 3.14.1 (https://github.com/supercollider/supercollider):
-// wrap() (sc_wrap), loopPosition() (sc_gloop), wrapTrigger() (Impulse),
-// fold() (sc_fold), Random (RGen), and the grain loop, the Hann window
-// recurrence and the pan law of GrainBuf (server/plugins/GrainUGens.cpp).
+// Random (RGen), and the grain loop, the Hann window recurrence and the pan
+// law of GrainBuf (server/plugins/GrainUGens.cpp). superpos_math.h has the
+// position helpers adapted from SuperCollider.
 //     Copyright (c) 2002 James McCartney. All rights reserved.
 //     GrainUGens.cpp also says: "Created by Josh Parmenter on 2/4/05.
 //     Copyright 2005 __MyCompanyName__. All rights reserved."
@@ -41,6 +41,7 @@
 //     TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 //     SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "superpos_core.h"
+#include "superpos_math.h"
 
 #include <algorithm>
 #include <cmath>
@@ -49,85 +50,16 @@ namespace superpos {
 
 namespace {
 
-// The helpers of the per-sample grain loop must be inlined into it. GCC at
-// -O2 does not inline them into both versions of playGrainWith by itself.
-#if defined(__GNUC__) || defined(__clang__)
-#define SUPERPOS_INLINE inline __attribute__((always_inline))
-#else
-#define SUPERPOS_INLINE inline
-#endif
+using detail::fold;
+using detail::loopPosition;
+using detail::wrap;
+using detail::wrapTrigger;
 
 // constexpr: SuperSonic's web build does not run the dynamic initialisation
 // of namespace-scope variables, so std::acos(-1.) here would stay 0.
 constexpr double kPi = 3.141592653589793238462643383279502884;
 // pi / 2 in float, as pi2_f of SuperCollider: float(pi) * 0.5f.
 constexpr float kHalfPiF = static_cast<float>(kPi) * 0.5f;
-
-// Wraps `in` into [lo, hi), as sc_wrap of SuperCollider (double version).
-double wrap(double in, double lo, double hi) {
-    double range;
-    if (in >= hi) {
-        range = hi - lo;
-        in -= range;
-        if (in < hi)
-            return in;
-    } else if (in < lo) {
-        range = hi - lo;
-        in += range;
-        if (in >= lo)
-            return in;
-    } else {
-        return in;
-    }
-    if (hi == lo)
-        return lo;
-    return in - range * std::floor((in - lo) / range);
-}
-
-// Wraps a read position into [0, hi), as sc_gloop of GrainBuf, but the result
-// is always in [0, hi).
-SUPERPOS_INLINE double loopPosition(double in, double hi) {
-    if (in >= hi) {
-        in -= hi;
-        if (in < hi)
-            return in;
-    } else if (in < 0.) {
-        in += hi;
-        // A very small negative position plus hi can round to hi. sc_gloop
-        // returns it; here the general case below makes it 0.
-        if (in >= 0. && in < hi)
-            return in;
-    } else {
-        return in;
-    }
-    in -= hi * std::floor(in / hi);
-    // For a very large position the result can be rounded to hi, or be NaN.
-    // Both would read outside the buffer.
-    if (!(in >= 0. && in < hi))
-        return 0.;
-    return in;
-}
-
-// The trigger output for the current phase. When the phase passes 1 (or 0
-// for a negative increment), it wraps and the trigger is 1. As Impulse.
-float wrapTrigger(double inc, double& phase) {
-    if (inc < 0.f) {
-        if (phase <= 0.f) {
-            phase += 1.f;
-            if (phase <= 0.f)
-                phase -= std::ceil(phase);
-            return 1.f;
-        }
-        return 0.f;
-    }
-    if (phase >= 1.f) {
-        phase -= 1.f;
-        if (phase >= 1.f)
-            phase -= std::floor(phase);
-        return 1.f;
-    }
-    return 0.f;
-}
 
 float midiRatio(float semitones) { return std::pow(2.f, semitones / 12.f); }
 
@@ -181,22 +113,6 @@ SUPERPOS_INLINE float windowGain(const Grain& g, float hann, double tri) {
     if (g.slope > 0.f)
         return std::min(1.f, x * g.slope);
     return x + g.smooth * (hann - x);
-}
-
-// Folds `in` into [lo, hi] (reflects it at the limits), as sc_fold. NaN and
-// infinity give lo + (hi - lo) / 2.
-float fold(float in, float lo, float hi) {
-    if (!std::isfinite(in))
-        return lo + (hi - lo) * 0.5f;
-    if (in >= lo && in <= hi)
-        return in;
-    const double range = static_cast<double>(hi) - lo;
-    const double range2 = range + range;
-    const double x = static_cast<double>(in) - lo;
-    double c = x - range2 * std::floor(x / range2);
-    if (c >= range)
-        c = range2 - c;
-    return static_cast<float>(c + lo);
 }
 
 // A finite control, or 0.
@@ -263,10 +179,9 @@ int playGrain(Grain& g, const BufferView& buf, float* left, float* right, int co
     return count;
 }
 
-
 } // namespace
 
-void Random::seed(uint32_t a, uint32_t b, uint32_t c) {
+void Random::seed(uint32_t a, uint32_t b, uint32_t c) ISOSPIN_NONBLOCKING {
     // Each component needs a minimum value, or it stays at zero.
     s1 = a < 2u ? 1243598713u : a;
     s2 = b < 8u ? 3093459404u : b;
@@ -286,7 +201,7 @@ void FileSource::begin(const BufferView& buf, double sampleDur, int) {
     mFrames = static_cast<float>(buf.frames);
     mFramesRecip = buf.frames > 0 ? 1.f / mFrames : 0.f;
     const float rateScale = static_cast<float>(buf.sampleRate * sampleDur);
-    double rate = static_cast<float>(mPointerRate * rateScale);
+    double rate = static_cast<double>(static_cast<float>(mPointerRate * rateScale));
     // An infinite or NaN rate stops the pointer, as it would make the pointer
     // NaN for good.
     if (!std::isfinite(rate))
@@ -306,16 +221,16 @@ double FileSource::place(const BufferView& buf, bool scattered, double scatterFr
     // The product is in float, as GrainBuf computes it. It cannot overflow,
     // because pos is in [0, 1].
     const float phase = pos * static_cast<float>(buf.frames);
-    return phase;
+    return static_cast<double>(phase);
 }
 
-void LiveSource::setInput(const float* in, int inStep, float* data, float freeze, float position) {
+void LiveSource::setInput(const float* in, int inStep, float* data, float freeze, float position) ISOSPIN_NONBLOCKING {
     mIn = in;
     mInStep = inStep;
     mData = data;
     // NaN does not freeze.
     mFrozen = freeze >= 0.5f;
-    mPosition = unitRange(position);
+    mPosition = static_cast<double>(unitRange(position));
 }
 
 void LiveSource::begin(const BufferView& buf, double, int n) {
@@ -349,7 +264,7 @@ double LiveSource::place(const BufferView& buf, bool scattered, double scatterFr
     const double frames = buf.frames;
     const double headSpeed = mFrozen ? 0.0 : 1.0;
     // The head at this sample. Frame head - 1 is the newest input.
-    const double head = mHeadStart + (mFrozen ? 0 : std::max(0, mTick));
+    const double head = static_cast<double>(mHeadStart + static_cast<uint32_t>(mFrozen ? 0 : std::max(0, mTick)));
     // The change of the distance over the whole grain.
     const double drift = (headSpeed - rate) * length;
     const double lo = kMinDistance - std::min(0.0, drift);
@@ -377,10 +292,11 @@ double LiveSource::samplesBeforeCross(const BufferView& buf, double phase, doubl
         return (hi - distance) / speed;
     if (speed < 0.)
         return (lo - distance) / speed;
-    return INFINITY;
+    return HUGE_VAL;
 }
 
-template <class Source> void Engine<Source>::init(Grain* pool, int maxGrains, double sampleRate, int blockSize) {
+template <class Source>
+void Engine<Source>::init(Grain* pool, int maxGrains, double sampleRate, int blockSize) ISOSPIN_NONBLOCKING {
     mPool = pool;
     mMaxGrains = std::max(0, maxGrains);
     mDropped = 0;
@@ -413,8 +329,8 @@ template <class Source> void Engine<Source>::applyLevel(float* left, float* righ
     double gain = mGain;
     for (int i = 0; i < n; ++i) {
         gain += mGainCoef * (gainTarget - gain);
-        left[i] = static_cast<float>(left[i] * gain);
-        right[i] = static_cast<float>(right[i] * gain);
+        left[i] = static_cast<float>(static_cast<double>(left[i]) * gain);
+        right[i] = static_cast<float>(static_cast<double>(right[i]) * gain);
     }
     if (keepState) {
         mGrainCount = count;
@@ -428,17 +344,17 @@ template <class Source> double Engine<Source>::nextIntervalScale(float regularit
     // An exponential value with a mean of 1. 1 - u is in (0, 1], so the
     // logarithm is finite.
     const double e = -std::log(1.0 - mRandom.uniform());
-    const double r = regularity;
+    const double r = static_cast<double>(regularity);
     return 1.0 / std::max(kMinIntervalScale, (1.0 - r) + r * e);
 }
 
 template <class Source>
-void Engine<Source>::prime(const BufferView& buf, const Controls& c, float* left, float* right) {
+void Engine<Source>::prime(const BufferView& buf, const Controls& c, float* left, float* right) ISOSPIN_NONBLOCKING {
     advance(buf, c, left, right, 1, false);
 }
 
 template <class Source>
-void Engine<Source>::process(const BufferView& buf, const Controls& c, float* left, float* right, int n) {
+void Engine<Source>::process(const BufferView& buf, const Controls& c, float* left, float* right, int n) ISOSPIN_NONBLOCKING {
     advance(buf, c, left, right, n, true);
 }
 
@@ -462,7 +378,7 @@ void Engine<Source>::advance(const BufferView& buf, const Controls& c, float* le
     // new value.
     const float trigFreq = c.overlap / c.grainDur;
     const float freqMul = static_cast<float>(mSampleDur);
-    double inc = static_cast<float>(trigFreq * freqMul);
+    double inc = static_cast<double>(static_cast<float>(trigFreq * freqMul));
     // A grainDur of 0, or an infinite or NaN control, gives no trigger. The
     // trigger state stays finite, so the cloud starts again when the controls
     // are valid.
@@ -486,7 +402,7 @@ void Engine<Source>::advance(const BufferView& buf, const Controls& c, float* le
         float trig = wrapTrigger(prevInc, trigPhase);
         if (trig > 0.f) {
             mTrigScale = nextIntervalScale(regularity);
-            if (probability < 1.f && !(mRandom.uniform() < probability))
+            if (probability < 1.f && !(mRandom.uniform() < static_cast<double>(probability)))
                 trig = 0.f;
         }
         prevInc += incSlope;
@@ -581,11 +497,11 @@ void Engine<Source>::startGrain(const BufferView& buf, const Controls& c, float*
     const float scatter = finiteOrZero(c.scatter);
     // TRand.ar(0, scatter * SampleRate.ir): frames at the server rate.
     if (scatter != 0.f)
-        start.scatter = mRandom.uniform() * scatter * mSampleRate;
+        start.scatter = mRandom.uniform() * static_cast<double>(scatter) * mSampleRate;
     const float spread = unitRange(c.stereoSpread);
     float pan = finiteOrZero(c.pan);
     if (spread > 0.f)
-        pan = static_cast<float>(pan - spread + mRandom.uniform() * 2. * spread);
+        pan = static_cast<float>(static_cast<double>(pan - spread) + mRandom.uniform() * 2. * static_cast<double>(spread));
     start.pan = fold(pan, -1.f, 1.f);
 
     const float bufRateScale = mSource.rateScale(buf, mSampleDur);
@@ -595,8 +511,8 @@ void Engine<Source>::startGrain(const BufferView& buf, const Controls& c, float*
     // The product is in float, as GrainBuf computes it. If it overflows, it
     // is infinite, and the check below drops the grain.
     const float rate32 = ratio * bufRateScale;
-    const double rate = rate32;
-    double counter = c.grainDur * mSampleRate;
+    const double rate = static_cast<double>(rate32);
+    double counter = static_cast<double>(c.grainDur) * mSampleRate;
     counter = std::max(4., counter);
     counter = std::min(mMaxGrainSamples, counter);
     const double phase = mSource.place(buf, scatter != 0.f, start.scatter, rate, counter);

@@ -30,7 +30,7 @@ The design comes from the pulsar SynthDef of Alik Rustamoff's video series *Musi
 
 ### *ar
 
-Values outside the ranges below are clipped. NaN is safe: a NaN or infinite control gets its default value (`freq` keeps its last valid value), and the output stays finite.
+Values outside the ranges below are clipped. NaN is safe: a NaN or infinite control gets its default value, and the output stays finite. Two controls are different: `freq` keeps its last valid value, and `energy` gets 0, so a bad envelope gives silence.
 
 | Argument | Range | What it does |
 |---|---|---|
@@ -42,7 +42,7 @@ Values outside the ranges below are clipped. NaN is safe: a NaN or infinite cont
 | `overlap0` | 0 to 4 | The grain duration of train 0, in periods of `freq`. Below 1 there are gaps between the grains, and the sound is brighter. Above 1 the grains overlap. The original patch uses a random value from 0.5 to 2 for each note. |
 | `overlap1` | 0 to 4 | The grain duration of train 1, in periods of `freq`. |
 | `overlap2` | 0 to 4 | The grain duration of train 2, in periods of `freq`. |
-| `wobble` | 0 to 2 | The depth of the LFOs on the grain durations and frequencies. 1 is the depth of the original patch. At 0 there is no wobble. The LFO on the fundamental frequency also moves its mean up by a random amount, up to a quarter of `freq` at 1. |
+| `wobble` | 0 to 2 | The depth of the LFOs on the grain durations and frequencies. 1 is the depth of the original patch. At 0 there is no wobble. The LFO on the fundamental frequency also moves its range up by a random amount: at 1, the frequency moves between 0.9 and a random top from 1 to 1.5 times `freq`. Thus the mean goes up by at most a fifth of `freq`, and the top by at most a half. |
 | `detune` | Hz, 0 to 20 | The largest offset of the trigger frequencies of trains 1 and 2 from `freq`. Each note gets random offsets. The small differences make slow beats between the trains. |
 | `jitter` | 0 to 1 | The amount of pink noise on `energy`. At 1, `energy` is multiplied by noise from 0.1 to 1, as in the original patch, which also makes the sound quieter. At 0 there is no noise. |
 | `law` | 0 to 1 | How the grain durations follow `energy`. At 0 the grains are short when the energy is high: bright at the start, purer at the end. At 1 the grains are long when the energy is high: pure at the start, buzzy at the end. |

@@ -2,10 +2,12 @@
 #
 # For the release UGen list (supercollider.toml) and for the test list
 # (tests/fixtures/supercollider.toml, which has a hand-written test UGen):
-# compile every source against stock SuperCollider headers and against
-# SuperSonic's headers, link each set, and run the tests of the hand-written
-# UGens with AddressSanitizer and UndefinedBehaviorSanitizer. Then render the
-# help pages with SCDoc and compile their examples (scripts/check-help.py).
+# compile every source with GCC and Clang against stock SuperCollider headers
+# and against SuperSonic's headers, and link each set. For the hand-written
+# UGens: run the tests with AddressSanitizer and UndefinedBehaviorSanitizer,
+# and with RealtimeSanitizer; run each libFuzzer target for 30 s; run
+# clang-tidy. Then render the help pages with SCDoc and compile their
+# examples (scripts/check-help.py).
 # Last, build the loadable plugin for Linux, macOS and Windows and load it in
 # scsynth and supernova (sc-plugin.yml).
 #
@@ -57,7 +59,7 @@ jobs:
 
       - name: Check the release UGens
         run: |
-          nix shell "$NIXPKGS#faust" "$NIXPKGS#python3" "$NIXPKGS#gcc" --command \
+          nix shell "$NIXPKGS#faust" "$NIXPKGS#python3" "$NIXPKGS#gcc" "$NIXPKGS#clang" "$NIXPKGS#clang-tools" --command \
             python3 -I scripts/check-native.py \
               --manifest supercollider.toml \
               --sc-include "$RUNNER_TEMP/supercollider/include" \
@@ -65,7 +67,7 @@ jobs:
 
       - name: Check the test UGens
         run: |
-          nix shell "$NIXPKGS#faust" "$NIXPKGS#python3" "$NIXPKGS#gcc" --command \
+          nix shell "$NIXPKGS#faust" "$NIXPKGS#python3" "$NIXPKGS#gcc" "$NIXPKGS#clang" "$NIXPKGS#clang-tools" --command \
             python3 -I scripts/check-native.py \
               --sc-include "$RUNNER_TEMP/supercollider/include" \
               --supersonic "$RUNNER_TEMP/supersonic"

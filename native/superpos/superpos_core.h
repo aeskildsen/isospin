@@ -81,6 +81,8 @@
 #include <cmath>
 #include <cstdint>
 
+#include <isospin/realtime.h>
+
 namespace superpos {
 
 // One grain. The pool of grains is memory that the caller owns.
@@ -122,9 +124,9 @@ struct BufferView {
 // The controls of the engine. They are read once in each block. The controls
 // of a source are in the source.
 struct Controls {
-    float grainDur; // seconds
-    float overlap; // grains at the same time, on average
-    float transpose; // semitones
+    float grainDur = 0.025f; // seconds
+    float overlap = 5.f; // grains at the same time, on average
+    float transpose = 0.f; // semitones
     float regularity = 0.f; // 0 = a fixed interval, 1 = random intervals; clipped to [0, 1]
     float probability = 1.f; // the chance that a trigger starts a grain; clipped to [0, 1]
     float texture = 1.f; // the window shape (see below); clipped to [0, 1]
@@ -140,7 +142,7 @@ struct Controls {
 // can run in one process.
 class Random {
 public:
-    void seed(uint32_t a, uint32_t b, uint32_t c);
+    void seed(uint32_t a, uint32_t b, uint32_t c) ISOSPIN_NONBLOCKING;
     uint32_t next();
     // A value in [0, 1).
     double uniform() { return next() * (1.0 / 4294967296.0); }
@@ -180,11 +182,11 @@ class FileSource {
 public:
     // The file source has no record head.
     bool limitsChanged() const { return false; }
-    double samplesBeforeCross(const BufferView&, double, double) const { return INFINITY; }
+    double samplesBeforeCross(const BufferView&, double, double) const { return HUGE_VAL; }
 
     // As BufRateScale.kr: the buffer rate over the server rate.
     float rateScale(const BufferView& buf, double sampleDur) const {
-        return static_cast<float>(static_cast<float>(buf.sampleRate) * sampleDur);
+        return static_cast<float>(static_cast<double>(static_cast<float>(buf.sampleRate)) * sampleDur);
     }
 
     // The speed of the read pointer, 1 = the speed of the buffer. Read in
@@ -227,11 +229,11 @@ template <class Source> class Engine {
 public:
     // `pool` must hold `maxGrains` grains and stay valid while the engine is
     // used. A block has at most `blockSize` samples.
-    void init(Grain* pool, int maxGrains, double sampleRate, int blockSize);
+    void init(Grain* pool, int maxGrains, double sampleRate, int blockSize) ISOSPIN_NONBLOCKING;
 
     // Sets the random generator. The UGen seeds it from the server's random
     // generator of the synth, so that RandSeed controls it.
-    void seed(uint32_t a, uint32_t b, uint32_t c) { mRandom.seed(a, b, c); }
+    void seed(uint32_t a, uint32_t b, uint32_t c) ISOSPIN_NONBLOCKING { mRandom.seed(a, b, c); }
 
     // The source, to set its controls before prime() or process().
     Source& source() { return mSource; }
@@ -242,11 +244,11 @@ public:
     // Impulse, Phasor and GrainBuf do the same when they are constructed. The
     // trigger of the first block does not start a second grain, because the
     // trigger was already high in this sample.
-    void prime(const BufferView& buf, const Controls& c, float* left, float* right);
+    void prime(const BufferView& buf, const Controls& c, float* left, float* right) ISOSPIN_NONBLOCKING;
 
     // Writes `n` samples to `left` and `right` (the engine writes; it does
     // not add).
-    void process(const BufferView& buf, const Controls& c, float* left, float* right, int n);
+    void process(const BufferView& buf, const Controls& c, float* left, float* right, int n) ISOSPIN_NONBLOCKING;
 
     int activeGrains() const { return mNumActive; }
 
@@ -356,7 +358,7 @@ public:
     // it holds one value for the whole block (an input that is not at audio
     // rate). `data` is the buffer to write, the same memory as the BufferView
     // of the block; null: no recording.
-    void setInput(const float* in, int inStep, float* data, float freeze, float position);
+    void setInput(const float* in, int inStep, float* data, float freeze, float position) ISOSPIN_NONBLOCKING;
 
     void reset(int blockSize) {
         mHead = 0;

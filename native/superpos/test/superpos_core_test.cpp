@@ -632,6 +632,82 @@ void testFullPool() {
     check(peak > 1., "the full pool plays");
 }
 
+// The Hann window of a grain is the sine recurrence of GrainBuf, bit for
+// bit: with texture 1 the window gain is the Hann value as it is, not a
+// blend of the triangle and the Hann value. One grain on a buffer of ones,
+// at the pan hard left, gives the Hann values in the left channel.
+void testHannBitExact() {
+    std::vector<float> data(1000, 1.f);
+    const superpos::BufferView ones { data.data(), 1000, 1, kSampleRate };
+    superpos::Controls c = hardLeft({ 0.0125f, 0.5f, 0.f });
+    c.normalize = 0.f;
+    c.texture = 1.f;
+    std::vector<superpos::Grain> pool(kMaxGrains);
+    superpos::Core core;
+    core.init(pool.data(), kMaxGrains, kSampleRate, kBlock);
+    float first = 0.f, firstRight = 0.f;
+    core.prime(ones, c, &first, &firstRight);
+    std::vector<float> out { first };
+    std::vector<float> block(kBlock), blockRight(kBlock);
+    for (int b = 0; b < 12; ++b) {
+        core.process(ones, c, block.data(), blockRight.data(), kBlock);
+        out.insert(out.end(), block.begin(), block.end());
+    }
+    // The recurrence, in the types of GrainBuf: sin^2(w * (k + 1)) at sample
+    // k, with the length of the grain as a double.
+    const double length = static_cast<double>(c.grainDur) * kSampleRate;
+    const double w = M_PI / length;
+    const double b1 = 2. * std::cos(w);
+    double y1 = std::sin(w), y2 = 0.;
+    float amp = static_cast<float>(y1 * y1);
+    int different = 0;
+    const int n = static_cast<int>(length);
+    for (int k = 0; k < n; ++k) {
+        different += out[static_cast<size_t>(k)] != amp;
+        const double y0 = b1 * y1 - y2;
+        y2 = y1;
+        y1 = y0;
+        amp = static_cast<float>(y1 * y1);
+    }
+    std::printf("Hann window: %d of %d samples are not the recurrence value\n", different, n);
+    check(different == 0, "texture 1 gives the Hann values of the recurrence, bit for bit");
+}
+
+// init() starts a new cloud: the grains of the engine before are gone, and
+// the output is that of an engine that was never used.
+void testInitResets() {
+    std::vector<float> data(2000);
+    for (size_t i = 0; i < data.size(); ++i)
+        data[i] = static_cast<float>(std::sin(i * 0.07));
+    const superpos::BufferView buf { data.data(), 2000, 1, kSampleRate };
+    const superpos::Controls c { 0.05f, 10.f, 0.f };
+    std::vector<superpos::Grain> pool(kMaxGrains);
+    superpos::Core used;
+    used.init(pool.data(), kMaxGrains, kSampleRate, kBlock);
+    std::vector<float> l(kBlock), r(kBlock);
+    used.prime(buf, c, l.data(), r.data());
+    for (int b = 0; b < 100; ++b)
+        used.process(buf, c, l.data(), r.data(), kBlock);
+    check(used.activeGrains() > 5, "a running cloud has grains");
+    used.init(pool.data(), kMaxGrains, kSampleRate, kBlock);
+    check(used.activeGrains() == 0 && used.startedGrains() == 0 && used.droppedGrains() == 0,
+          "init: no grains and no counts");
+    // The pool still holds the grains of the engine before.
+    std::vector<superpos::Grain> freshPool(kMaxGrains);
+    superpos::Core fresh;
+    fresh.init(freshPool.data(), kMaxGrains, kSampleRate, kBlock);
+    std::vector<float> l2(kBlock), r2(kBlock);
+    used.prime(buf, c, l.data(), r.data());
+    fresh.prime(buf, c, l2.data(), r2.data());
+    bool same = l[0] == l2[0] && r[0] == r2[0];
+    for (int b = 0; b < 60; ++b) {
+        used.process(buf, c, l.data(), r.data(), kBlock);
+        fresh.process(buf, c, l2.data(), r2.data(), kBlock);
+        same = same && l == l2 && r == r2 && used.activeGrains() == fresh.activeGrains();
+    }
+    check(same, "init: the output is that of a new engine");
+}
+
 } // namespace
 
 int main() {
@@ -655,6 +731,8 @@ int main() {
     testLevelShortGrains();
     testNormalizeOff();
     testFullPool();
+    testHannBitExact();
+    testInitResets();
     std::printf("%s\n", failures ? "superpos_core_test: FAIL" : "superpos_core_test: OK");
     return failures ? 1 : 0;
 }

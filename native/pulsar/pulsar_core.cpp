@@ -102,12 +102,12 @@ float Pink::next(Random& random) {
     return static_cast<float>(static_cast<double>(mTotal + white) * (1.0 / 4194304.0) - 1.0);
 }
 
-void Core::init(double sampleRate) {
+void Core::init(double sampleRate) ISOSPIN_NONBLOCKING {
     *this = Core();
     mSampleRate = sampleRate > 0. && std::isfinite(sampleRate) ? sampleRate : 48000.;
 }
 
-void Core::seed(uint32_t a, uint32_t b, uint32_t c) {
+void Core::seed(uint32_t a, uint32_t b, uint32_t c) ISOSPIN_NONBLOCKING {
     mRandom.seed(a, b, c);
     // The same values as Rand(0, 6.28) / 2pi, Rand(-3, 3) / 3, Rand(1, 1.5)
     // and Rand(1, 1.2) in the SynthDef.
@@ -180,7 +180,7 @@ void Core::render(Grain& g, float* acc, int from, int to) {
     g.remaining -= end - from;
 }
 
-void Core::process(const Controls& in, float* left, float* right, int n) {
+void Core::process(const Controls& in, float* left, float* right, int n) ISOSPIN_NONBLOCKING {
     if (n <= 0)
         return;
     const double sr = mSampleRate;
@@ -188,22 +188,24 @@ void Core::process(const Controls& in, float* left, float* right, int n) {
     // The controls, clipped into their ranges.
     if (std::isfinite(in.freq))
         mLastFreq = static_cast<float>(std::fmin(std::fmax(in.freq, 1.f), 0.5 * sr));
-    const double freq = mLastFreq;
-    const double energy = clipped(in.energy, 0.f, 0.f, 1.f);
-    const double velocity = clipped(in.velocity, 0.5f, 0.f, 1.f);
-    const double ratio[kTrains] = { 1., clipped(in.formant1, 2.f, 0.25f, 16.f), clipped(in.formant2, 6.f, 0.25f, 16.f) };
-    const double overlap[kTrains] = { clipped(in.overlap0, 1.f, 0.f, 4.f), clipped(in.overlap1, 2.f, 0.f, 4.f),
-                                      clipped(in.overlap2, 2.f, 0.f, 4.f) };
-    const double wobble = clipped(in.wobble, 1.f, 0.f, 2.f);
-    const double detune = clipped(in.detune, 3.f, 0.f, 20.f);
-    const double jitter = clipped(in.jitter, 1.f, 0.f, 1.f);
-    const double law = clipped(in.law, 0.f, 0.f, 1.f);
-    const double width = clipped(in.width, 1.f, 0.f, 1.f);
+    const double freq = static_cast<double>(mLastFreq);
+    const double energy = static_cast<double>(clipped(in.energy, 0.f, 0.f, 1.f));
+    const double velocity = static_cast<double>(clipped(in.velocity, 0.5f, 0.f, 1.f));
+    const double ratio[kTrains] = { 1., static_cast<double>(clipped(in.formant1, 2.f, 0.25f, 16.f)),
+                                    static_cast<double>(clipped(in.formant2, 6.f, 0.25f, 16.f)) };
+    const double overlap[kTrains] = { static_cast<double>(clipped(in.overlap0, 1.f, 0.f, 4.f)),
+                                      static_cast<double>(clipped(in.overlap1, 2.f, 0.f, 4.f)),
+                                      static_cast<double>(clipped(in.overlap2, 2.f, 0.f, 4.f)) };
+    const double wobble = static_cast<double>(clipped(in.wobble, 1.f, 0.f, 2.f));
+    const double detune = static_cast<double>(clipped(in.detune, 3.f, 0.f, 20.f));
+    const double jitter = static_cast<double>(clipped(in.jitter, 1.f, 0.f, 1.f));
+    const double law = static_cast<double>(clipped(in.law, 0.f, 0.f, 1.f));
+    const double width = static_cast<double>(clipped(in.width, 1.f, 0.f, 1.f));
 
     // Control rate: the noise, e and the gains of this block.
     const double lagB1 = std::exp(std::log(0.001) / (kNoiseLag * sr / n));
     for (int c = 0; c < kChannels; ++c) {
-        const double raw = mPink[c].next(mRandom);
+        const double raw = static_cast<double>(mPink[c].next(mRandom));
         mNoise[c] = mFirst ? raw : raw + lagB1 * (mNoise[c] - raw);
     }
     const double theta = width * 0.5 * kPi;
@@ -298,7 +300,7 @@ void Core::process(const Controls& in, float* left, float* right, int n) {
                 const double f = (start + i) * invN;
                 double x = 0.;
                 for (int k = 0; k < kTrains; ++k)
-                    x += (gStart[c][k] + (gEnd[c][k] - gStart[c][k]) * f) * acc[c][k][i];
+                    x += (gStart[c][k] + (gEnd[c][k] - gStart[c][k]) * f) * static_cast<double>(acc[c][k][i]);
                 const double y = x - x1 + 0.995 * y1;
                 x1 = x;
                 y1 = y;
