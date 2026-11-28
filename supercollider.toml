@@ -58,7 +58,7 @@ core = ["superpos_core.cpp"]
 plugin = ["SuperPos.cpp", "SuperPosLive.cpp"]
 classes = ["IsoSuperPos.sc", "IsoSuperPosLive.sc"]
 load = "SuperPos_Load"
-tests = ["test/superpos_math_test.cpp", "test/superpos_core_test.cpp", "test/superpos_live_test.cpp", "test/superpos_fuzz.cpp"]
+tests = ["test/superpos_math_test.cpp", "test/superpos_model_test.cpp", "test/superpos_core_test.cpp", "test/superpos_live_test.cpp", "test/superpos_fuzz.cpp"]
 fuzz = ["test/superpos_fuzz_target.cpp"]
 notice = """\
 `superpos_core.cpp` and `superpos_math.h` adapt code from SuperCollider \

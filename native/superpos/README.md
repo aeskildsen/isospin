@@ -34,7 +34,8 @@ Rules for changes:
 `scripts/check-native.py` runs the tests under AddressSanitizer and UndefinedBehaviorSanitizer (see the main README):
 
 - `superpos_math_test.cpp`: the position helpers of `superpos_math.h` (`wrap`, `loopPosition`, `wrapTrigger`, `fold`) at their limits and more than one range outside, and the first values of `Random` against the taus88 generator (RGen).
-- `superpos_core_test.cpp`: the window, timing, per-grain values, level, pool and the grain-length cap of the file engine.
+- `superpos_model_test.cpp`: a model of the engine, written from the description in `superpos_core.h` (the trigger, the interval, the chance, the random values, each grain with `std::sin`, the level control, the live source with its limits and fade-out). The core must give the output of the model, and the same grain counts and random values, for many controls, block sizes, sample rates and buffers, and for controls that are out of range, NaN or infinite.
+- `superpos_core_test.cpp`: the window (the Hann values bit for bit), timing, per-grain values, level, pool, the grain-length cap and `init()` of the file engine.
 - `superpos_live_test.cpp`: recording, freeze and the read limit. The input is the write number of each sample, so the output tells which frame a grain read; a step check finds a jump inside a grain.
 - `superpos_fuzz.cpp`: random and extreme controls and buffers for both sources (10⁵ sets, seed 1 in CI; `superpos_fuzz <sets> <seed>` for a longer run). It checks for sanitizer reports, NaN or infinite output, and samples above the possible peak. CI runs it with one fixed seed, so it is a regression test; to look for new failures, run `superpos_fuzz <sets> <seed>` with other seeds, which finds more than a larger set count.
 
