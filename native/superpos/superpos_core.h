@@ -244,6 +244,9 @@ public:
     // Impulse, Phasor and GrainBuf do the same when they are constructed. The
     // trigger of the first block does not start a second grain, because the
     // trigger was already high in this sample.
+    // LiveSource: the record head stays at 0, so the first grain is one frame
+    // nearer to the head than place() planned. At position 0 the grain is then
+    // below the limit of 2 frames and stops at once. This is known and kept.
     void prime(const BufferView& buf, const Controls& c, float* left, float* right) ISOSPIN_NONBLOCKING;
 
     // Writes `n` samples to `left` and `right` (the engine writes; it does

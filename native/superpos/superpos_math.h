@@ -75,6 +75,9 @@ SUPERPOS_INLINE double loopPosition(double in, double hi) {
 
 // The trigger output for the current phase. When the phase passes 1 (or 0
 // for a negative increment), it wraps and the trigger is 1. As Impulse.
+// For a negative increment, a phase below -1 stays negative after the wrap,
+// and the next sample gives a second trigger. Impulse does the same. Keep
+// it, so that the output stays the same as GrainBuf.
 inline float wrapTrigger(double inc, double& phase) {
     if (inc < 0.) {
         if (phase <= 0.) {
