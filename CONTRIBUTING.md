@@ -16,7 +16,7 @@ Each SuperCollider class of isospin starts with `Iso` and a capital letter: `Iso
 
 ## Hand-written C++ UGens
 
-Each hand-written UGen has tests for its DSP core, among them a fuzz test, and the build checks run them (see the README). The checks show that the core is safe to run; they do not show that the tests catch a wrong result.
+Each hand-written UGen has tests for its DSP core, among them a fuzz test, and the build checks run them (see "Build checks" in `DEVELOPING.md`). The checks show that the core is safe to run; they do not show that the tests catch a wrong result.
 
 So, when a UGen is new, or when its DSP core changes substantially, run mutation testing once before the release: `just mutation <name>` (see `tools/mutation/README.md`). Then go through the surviving mutants. Where they show behaviour that matters (the sound, the limits, the handling of bad values) and that no test pins down, add tests. Where they do not matter, say why. Give the result in the pull request: the number of mutants, the survivors, and what you did about them.
 
