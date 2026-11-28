@@ -12,8 +12,13 @@
 # scsynth and supernova (sc-plugin.yml).
 #
 # The tools come from the same pinned nixpkgs as the release. The headers come
-# from pinned commits. Change a pin only on purpose; keep SUPERSONIC at the
-# SuperSonic version that flux-engine uses.
+# from pinned commits. Change a pin only on purpose.
+#
+# SUPERSONIC is a fixed reference for the rules of static linking (no dynamic
+# initialisation, no global state, the interface table of sc_plugin_table.h).
+# It does not follow the SuperSonic version of flux-engine: flux-engine tests
+# each isospin release against its own SuperSonic. Change SUPERSONIC only when
+# a new SuperSonic changes these rules.
 name: Check
 
 on:
@@ -32,9 +37,9 @@ env:
   # SuperCollider Version-3.14.1.
   SC_REPO: https://github.com/supercollider/supercollider.git
   SC_COMMIT: 426edf6d8742e1cc3bd85b51ca0c4e595d37a903
-  # SuperSonic v0.97.0.
+  # SuperSonic v0.99.0.
   SUPERSONIC_REPO: https://github.com/samaaron/supersonic.git
-  SUPERSONIC_COMMIT: 590f8a276229679e7007caea4d935228da7468b4
+  SUPERSONIC_COMMIT: ddf37085585a0aa6df6cbc4bb36689ae02b75330
 
 jobs:
   check:

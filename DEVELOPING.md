@@ -88,7 +88,7 @@ python3 -I scripts/check-native.py \
 
 `scripts/check-help.py` renders each help page with SCDoc (SuperCollider 3.14 or later) and compiles the code of the page. Without `sclang` it is skipped.
 
-The workflow `.github/workflows/check.yml` runs both checks on each pull request (`check-native.py` for both lists), with the headers of SuperCollider 3.14.1 and SuperSonic v0.97.0.
+The workflow `.github/workflows/check.yml` runs both checks on each pull request (`check-native.py` for both lists), with the headers of SuperCollider 3.14.1 and SuperSonic v0.99.0. The SuperSonic pin is a fixed reference for the rules of static linking. It does not follow the SuperSonic version of flux-engine: flux-engine tests each isospin release against its own SuperSonic (its Track workflow).
 
 ## Release
 
