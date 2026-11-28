@@ -600,8 +600,8 @@ void testWidth() {
 }
 
 // A NaN or infinite control gives the default value, and a value outside its
-// range gives the nearest limit. The core output is compared with itself, so
-// the check is exact.
+// range gives the nearest limit. A NaN or infinite energy gives 0 (silence).
+// The core output is compared with itself, so the check is exact.
 void testControlValues() {
     const float nan = std::numeric_limits<float>::quiet_NaN();
     const float inf = std::numeric_limits<float>::infinity();
@@ -611,8 +611,7 @@ void testControlValues() {
         float lo, hi;
         bool checkDefault;
     };
-    // energy is left out of the default check: a NaN energy gives 0, not the
-    // default value 1.
+    // energy has its own check below: a NaN or infinite energy gives 0.
     const Field fields[] = {
         { &pulsar::Controls::freq, "freq", 1.f, 24000.f, false },
         { &pulsar::Controls::energy, "energy", 0.f, 1.f, false },
@@ -659,6 +658,24 @@ void testControlValues() {
             check(same(a, b), what);
         }
     }
+
+    // energy: a NaN or infinite value gives 0, so the output is silent.
+    pulsar::Controls zeroEnergy = base;
+    zeroEnergy.energy = 0.f;
+    for (float bad : { nan, inf, -inf }) {
+        pulsar::Controls badEnergy = base;
+        badEnergy.energy = bad;
+        char what[96];
+        std::snprintf(what, sizeof what, "controls: energy %g gives 0", static_cast<double>(bad));
+        check(same(badEnergy, zeroEnergy), what);
+    }
+    const Stereo silent = runCore(constant(zeroEnergy), 64, 200, 3);
+    bool allZero = true;
+    for (float v : silent.left)
+        allZero = allZero && v == 0.f;
+    for (float v : silent.right)
+        allZero = allZero && v == 0.f;
+    check(allZero, "controls: energy 0 gives silence");
 
     // freq: a NaN or infinite value keeps the last valid value; before the
     // first valid value it is 440 Hz.

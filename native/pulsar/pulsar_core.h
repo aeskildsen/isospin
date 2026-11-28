@@ -65,7 +65,8 @@ constexpr int kGrainsPerTrain = 16;
 constexpr int kChunk = 64;
 
 // The controls. The core clips each value into its range; a NaN or infinite
-// value gets the default (freq keeps its last valid value).
+// value gets the default. Exceptions: freq keeps its last valid value, and
+// energy gets 0, so that a bad envelope gives silence.
 struct Controls {
     float freq = 440.f; // Hz, 1 to sampleRate / 2
     float energy = 1.f; // 0 to 1
