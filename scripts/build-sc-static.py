@@ -473,7 +473,7 @@ def class_methods(text: str) -> dict[str, list[str]]:
     """The class methods (*name) of a SuperCollider class file and the
     names of their arguments, in order. The arguments are in |...| or after
     `arg` at the start of the method. Comments are not read."""
-    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)
     text = re.sub(r"//[^\n]*", "", text)
     methods = {}
     for method in re.finditer(r"\*([a-z]\w*)\s*\{\s*", text):
@@ -499,9 +499,9 @@ def check_help_arguments(page: str, methods: dict[str, list[str]]) -> str | None
     of each of them, in the same order, and each class method of the class
     file must have an entry."""
     documented = set()
-    for entry in re.split(r"^METHOD::", page, flags=re.M)[1:]:
+    for entry in re.split(r"^METHOD::", page, flags=re.MULTILINE)[1:]:
         names = [name.strip() for name in entry.split("\n", 1)[0].split(",")]
-        arguments = re.findall(r"^ARGUMENT::(\w+)", entry, re.M)
+        arguments = re.findall(r"^ARGUMENT::(\w+)", entry, re.MULTILINE)
         for name in names:
             if name not in methods:
                 return f"the class file has no class method *{name}"
@@ -673,9 +673,11 @@ def pack(src: Path, tarball: Path, top: str) -> None:
         for p in sorted(src.rglob("*")):
             name = f"{top}/{p.relative_to(src).as_posix()}"
             add(name, None if p.is_dir() else p)
-    with open(tarball, "wb") as f:
-        with gzip.GzipFile(filename="", mode="wb", fileobj=f, mtime=0) as gz:
-            gz.write(buf.getvalue())
+    with (
+        open(tarball, "wb") as f,
+        gzip.GzipFile(filename="", mode="wb", fileobj=f, mtime=0) as gz,
+    ):
+        gz.write(buf.getvalue())
 
 
 def main() -> None:

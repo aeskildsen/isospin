@@ -181,7 +181,8 @@ def main() -> None:
         runner.write_text(RUNNER.replace("%SCRIPT%", str(script)))
         try:
             done = subprocess.run(sclang_cmd + [str(runner)], env=env, stdin=subprocess.DEVNULL,
-                                  capture_output=True, text=True, timeout=TIMEOUT)
+                                  capture_output=True, text=True, timeout=TIMEOUT,
+                                  check=False)
         except subprocess.TimeoutExpired as error:
             text = "".join(s.decode(errors="replace") if isinstance(s, bytes) else (s or "")
                            for s in (error.stdout, error.stderr))
@@ -207,7 +208,7 @@ def main() -> None:
                     cmd += ["-U", f"{stock}{os.pathsep}{ext / 'plugins'}"]
                 try:
                     run = subprocess.run(cmd, env=env, stdin=subprocess.DEVNULL, capture_output=True,
-                                         text=True, timeout=TIMEOUT)
+                                         text=True, timeout=TIMEOUT, check=False)
                 except subprocess.TimeoutExpired:
                     failures.append(f"{server} {ugen}: no end in {TIMEOUT} s")
                     continue

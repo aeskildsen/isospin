@@ -182,7 +182,7 @@ def load_build_script():
 
 def run(args: list[str], **kwargs) -> None:
     print("+", shlex.join(args), flush=True)
-    result = subprocess.run(args, **kwargs)
+    result = subprocess.run(args, check=False, **kwargs)
     if result.returncode != 0:
         sys.exit(f"check-native: FAIL (exit code {result.returncode})")
 
@@ -318,7 +318,7 @@ def run_fuzz(compiler: Compiler, work: Path, natives: list[dict], seconds: int) 
             args = [str(exe), f"-max_total_time={seconds}", "-timeout=10", "-rss_limit_mb=2048",
                     "-print_final_stats=1", f"-artifact_prefix={keep}/", str(corpus)]
             print("+", shlex.join(args), flush=True)
-            result = subprocess.run(args, env=sanitizer_env())
+            result = subprocess.run(args, env=sanitizer_env(), check=False)
             if result.returncode != 0:
                 sys.exit(f"check-native: FAIL: {target} found an input that fails; it is in {keep}/ "
                          f"(run {name} with that file to see the fault again)")

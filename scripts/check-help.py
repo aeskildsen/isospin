@@ -93,7 +93,7 @@ def find_sclang(given: str | None) -> str | None:
 
 
 def sclang_version(sclang: str) -> tuple[int, ...]:
-    done = subprocess.run([sclang, "-v"], capture_output=True, text=True, timeout=60)
+    done = subprocess.run([sclang, "-v"], capture_output=True, text=True, timeout=60, check=False)
     found = re.search(r"sclang (\d+)\.(\d+)", done.stdout + done.stderr)
     if not found:
         sys.exit(f"check-help: `{sclang} -v` gave no version")
@@ -122,7 +122,8 @@ def main() -> None:
         tmp = Path(tmp)
         out = tmp / "out"
         build = subprocess.run([sys.executable, "-I", str(ROOT / "scripts" / "build-sc-static.py"),
-                                "--out", str(out), "--manifest", str(args.manifest.resolve())])
+                                "--out", str(out), "--manifest", str(args.manifest.resolve())],
+                               check=False)
         if build.returncode != 0:
             sys.exit(f"check-help: FAIL (the build stopped, exit code {build.returncode})")
 
@@ -147,7 +148,7 @@ def main() -> None:
         print(f"== SCDoc {version[0]}.{version[1]}: {', '.join(keys)}", flush=True)
         try:
             done = subprocess.run([sclang, str(script)], env=env, capture_output=True, text=True,
-                                  timeout=TIMEOUT)
+                                  timeout=TIMEOUT, check=False)
         except subprocess.TimeoutExpired as error:
             text = (error.stdout or b"").decode(errors="replace")
             sys.exit(f"{text[-3000:]}\ncheck-help: FAIL (sclang did not stop in {TIMEOUT} s)")
@@ -167,7 +168,7 @@ def main() -> None:
                      if line.startswith("check-help: sclang-error")]
         failures += [f"example does not compile in {m[1]}:\n{m[2]}"
                      for m in re.finditer(r"check-help: example-fail (\S+)\n(.*?)\ncheck-help: end",
-                                          output, re.S)]
+                                          output, re.DOTALL)]
         for key in keys:
             if not (data / "SuperCollider" / "Help" / f"{key}.html").is_file():
                 failures.append(f"SCDoc made no page for {key}")

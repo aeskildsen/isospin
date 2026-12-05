@@ -20,7 +20,6 @@ Needs numpy.
 import argparse
 import struct
 import sys
-import wave
 
 import numpy as np
 
