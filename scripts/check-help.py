@@ -26,6 +26,7 @@ Usage:
                       environment, else sclang on PATH).
     --require-sclang  Stop with an error if there is no sclang.
 """
+
 import argparse
 import os
 import re
@@ -93,7 +94,7 @@ def find_sclang(given: str | None) -> str | None:
 
 
 def sclang_version(sclang: str) -> tuple[int, ...]:
-    done = subprocess.run([sclang, "-v"], capture_output=True, text=True, timeout=60)
+    done = subprocess.run([sclang, "-v"], capture_output=True, text=True, timeout=60, check=False)
     found = re.search(r"sclang (\d+)\.(\d+)", done.stdout + done.stderr)
     if not found:
         sys.exit(f"check-help: `{sclang} -v` gave no version")
@@ -115,14 +116,26 @@ def main() -> None:
         return
     version = sclang_version(sclang)
     if version < MIN_VERSION:
-        sys.exit(f"check-help: FAIL (sclang {version[0]}.{version[1]}; "
-                 f"the help pages need {MIN_VERSION[0]}.{MIN_VERSION[1]} or later)")
+        sys.exit(
+            f"check-help: FAIL (sclang {version[0]}.{version[1]}; "
+            f"the help pages need {MIN_VERSION[0]}.{MIN_VERSION[1]} or later)"
+        )
 
     with tempfile.TemporaryDirectory(prefix="isospin-help-") as tmp:
         tmp = Path(tmp)
         out = tmp / "out"
-        build = subprocess.run([sys.executable, "-I", str(ROOT / "scripts" / "build-sc-static.py"),
-                                "--out", str(out), "--manifest", str(args.manifest.resolve())])
+        build = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                str(ROOT / "scripts" / "build-sc-static.py"),
+                "--out",
+                str(out),
+                "--manifest",
+                str(args.manifest.resolve()),
+            ],
+            check=False,
+        )
         if build.returncode != 0:
             sys.exit(f"check-help: FAIL (the build stopped, exit code {build.returncode})")
 
@@ -142,12 +155,23 @@ def main() -> None:
         script = tmp / "check-help.scd"
         script.write_text(SCRIPT.replace("%PAGES%", ", ".join(f'"{k}"' for k in keys)))
         (tmp / "home").mkdir()
-        env = dict(os.environ, HOME=str(tmp / "home"), XDG_DATA_HOME=str(data),
-                   XDG_CONFIG_HOME=str(data), QT_QPA_PLATFORM="offscreen")
+        env = dict(
+            os.environ,
+            HOME=str(tmp / "home"),
+            XDG_DATA_HOME=str(data),
+            XDG_CONFIG_HOME=str(data),
+            QT_QPA_PLATFORM="offscreen",
+        )
         print(f"== SCDoc {version[0]}.{version[1]}: {', '.join(keys)}", flush=True)
         try:
-            done = subprocess.run([sclang, str(script)], env=env, capture_output=True, text=True,
-                                  timeout=TIMEOUT)
+            done = subprocess.run(
+                [sclang, str(script)],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=TIMEOUT,
+                check=False,
+            )
         except subprocess.TimeoutExpired as error:
             text = (error.stdout or b"").decode(errors="replace")
             sys.exit(f"{text[-3000:]}\ncheck-help: FAIL (sclang did not stop in {TIMEOUT} s)")
@@ -159,21 +183,28 @@ def main() -> None:
         lines = output.splitlines()
         for i, line in enumerate(lines):
             if re.match(r"ERROR: In .*/HelpSource/.+\.schelp:", line):
-                failure = "\n".join(lines[i:i + 2])
+                failure = "\n".join(lines[i : i + 2])
                 # SCDoc reports the error when it indexes and when it renders
                 if failure not in failures:
                     failures.append(failure)
-        failures += [line.removeprefix("check-help: ") for line in lines
-                     if line.startswith("check-help: sclang-error")]
-        failures += [f"example does not compile in {m[1]}:\n{m[2]}"
-                     for m in re.finditer(r"check-help: example-fail (\S+)\n(.*?)\ncheck-help: end",
-                                          output, re.S)]
+        failures += [
+            line.removeprefix("check-help: ")
+            for line in lines
+            if line.startswith("check-help: sclang-error")
+        ]
+        failures += [
+            f"example does not compile in {m[1]}:\n{m[2]}"
+            for m in re.finditer(
+                r"check-help: example-fail (\S+)\n(.*?)\ncheck-help: end", output, re.DOTALL
+            )
+        ]
         for key in keys:
             if not (data / "SuperCollider" / "Help" / f"{key}.html").is_file():
                 failures.append(f"SCDoc made no page for {key}")
         if "check-help: done" not in output:
-            failures.append(f"sclang stopped before the end (exit code {done.returncode}):\n"
-                            + output[-3000:])
+            failures.append(
+                f"sclang stopped before the end (exit code {done.returncode}):\n" + output[-3000:]
+            )
 
         examples = output.count("check-help: example-ok")
         if failures:

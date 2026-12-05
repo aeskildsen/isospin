@@ -30,6 +30,7 @@ Usage:
 
 <Name> must be the same as the class name given to Faust with -cn.
 """
+
 import re
 import sys
 
@@ -80,8 +81,10 @@ def convert(name: str, source: str) -> str:
         flags=re.MULTILINE,
     )
     if count != 5:
-        sys.exit(f"expected 5 soundfile folder functions (with the macOS variants), "
-                 f"found {count}: the architecture file changed")
+        sys.exit(
+            f"expected 5 soundfile folder functions (with the macOS variants), "
+            f"found {count}: the architecture file changed"
+        )
 
     for leftover in ("api_version", "server_type"):
         if re.search(rf"\b{leftover}\b", source):
@@ -129,7 +132,9 @@ def plural_guest(name: str, source: str) -> str:
     start = source.find(head)
     end = source.find("\n}\n", start)
     if start < 0 or end < 0:
-        sys.exit(f"the definition of {name}_Load is not in the output: the architecture file changed")
+        sys.exit(
+            f"the definition of {name}_Load is not in the output: the architecture file changed"
+        )
     body = source[start:end]
 
     body = replace_once(

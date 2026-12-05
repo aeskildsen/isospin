@@ -52,6 +52,7 @@ a class file whose UGen name its wrapper does not register.
 Needs faust on PATH (the Faust version is in BUILDINFO) and the md2misc
 submodule in external/md2misc (git submodule update --init).
 """
+
 import argparse
 import gzip
 import hashlib
@@ -119,10 +120,10 @@ def load_md2misc():
     sys.dont_write_bytecode = True
     path = ROOT / "external" / "md2misc"
     if not (path / "md2misc" / "__init__.py").is_file():
-        sys.exit("build-sc-static: external/md2misc is empty; "
-                 "run git submodule update --init")
+        sys.exit("build-sc-static: external/md2misc is empty; run git submodule update --init")
     sys.path.insert(0, str(path))
     import md2misc
+
     return md2misc
 
 
@@ -158,14 +159,18 @@ def read_manifest(path: Path) -> tuple[list[dict], list[dict]]:
             if not isinstance(ugen.get(key), str) or not ugen[key]:
                 sys.exit(f"{path.name}: each [[ugen]] needs a {key} string")
         if "prefix" in ugen:
-            sys.exit(f"{path.name}: [[ugen]] {ugen['dsp']}: remove prefix; the prefix of "
-                     f"each class is {CLASS_PREFIX}")
+            sys.exit(
+                f"{path.name}: [[ugen]] {ugen['dsp']}: remove prefix; the prefix of "
+                f"each class is {CLASS_PREFIX}"
+            )
         ugen["prefix"] = CLASS_PREFIX
         source = help_source(ugen)
         if not source.is_file():
-            sys.exit(f"{path.name}: [[ugen]] {ugen['dsp']}: no help page "
-                     f"{source.relative_to(ROOT)}; write it in Markdown next to the "
-                     "Faust source")
+            sys.exit(
+                f"{path.name}: [[ugen]] {ugen['dsp']}: no help page "
+                f"{source.relative_to(ROOT)}; write it in Markdown next to the "
+                "Faust source"
+            )
     names = [u["class"] for u in ugens]
     for native in natives:
         for key in ("name", "dir", "load"):
@@ -187,12 +192,16 @@ def read_manifest(path: Path) -> tuple[list[dict], list[dict]]:
                     sys.exit(f"{path.name}: [[native]] {name}: no file {native['dir']}/{rel}")
         for source in native_help_sources(native):
             if not source.is_file():
-                sys.exit(f"{path.name}: [[native]] {name}: no help page "
-                         f"{source.relative_to(ROOT)}; write it in Markdown next to the "
-                         "class file")
+                sys.exit(
+                    f"{path.name}: [[native]] {name}: no help page "
+                    f"{source.relative_to(ROOT)}; write it in Markdown next to the "
+                    "class file"
+                )
         for rel in native["core"] + native["plugin"]:
             if Path(rel).parts[0] == "test":
-                sys.exit(f"{path.name}: [[native]] {name}: {rel}: the test/ folder is for tests only")
+                sys.exit(
+                    f"{path.name}: [[native]] {name}: {rel}: the test/ folder is for tests only"
+                )
         check_native_classes(path.name, native)
         names.append(name)
     if len(set(names)) != len(names):
@@ -214,13 +223,14 @@ def check_native_classes(manifest: str, native: dict) -> None:
             sys.exit(f"{where}: {rel} must define the class {stem}")
         for cls in classes:
             if not CLASS_NAME.fullmatch(cls):
-                sys.exit(f"{where}: {rel}: the class {cls} must start with "
-                         f"{CLASS_PREFIX} and a capital letter, for example "
-                         f"{CLASS_PREFIX}{cls[:1].upper()}{cls[1:]}")
+                sys.exit(
+                    f"{where}: {rel}: the class {cls} must start with "
+                    f"{CLASS_PREFIX} and a capital letter, for example "
+                    f"{CLASS_PREFIX}{cls[:1].upper()}{cls[1:]}"
+                )
         # The server finds a UGen by the name of its class.
         if f'"{stem}"' not in wrapper:
-            sys.exit(f"{where}: the wrapper sources do not register the UGen \"{stem}\" "
-                     f"of {rel}")
+            sys.exit(f'{where}: the wrapper sources do not register the UGen "{stem}" of {rel}')
 
 
 def native_sources(native: dict) -> list[str]:
@@ -232,9 +242,13 @@ def native_files(native: dict) -> list[str]:
     """All files of a hand-written UGen that the output gets in src/<name>/:
     its sources and the headers of its folder, without the test/ folder."""
     folder = ROOT / native["dir"]
-    headers = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*")
-                     if p.is_file() and p.suffix in NATIVE_HEADER_SUFFIXES
-                     and p.relative_to(folder).parts[0] != "test")
+    headers = sorted(
+        p.relative_to(folder).as_posix()
+        for p in folder.rglob("*")
+        if p.is_file()
+        and p.suffix in NATIVE_HEADER_SUFFIXES
+        and p.relative_to(folder).parts[0] != "test"
+    )
     return native_sources(native) + headers
 
 
@@ -252,8 +266,11 @@ def cmake_file(ugens: list[dict], natives: list[dict], label: str) -> str:
         "set(ISOSPIN_SC_STATIC_SOURCES",
     ]
     lines += [f'    "${{ISOSPIN_SC_STATIC_DIR}}/src/{u["class"]}.cpp"' for u in ugens]
-    lines += [f'    "${{ISOSPIN_SC_STATIC_DIR}}/src/{n["name"]}/{rel}"'
-              for n in natives for rel in native_sources(n)]
+    lines += [
+        f'    "${{ISOSPIN_SC_STATIC_DIR}}/src/{n["name"]}/{rel}"'
+        for n in natives
+        for rel in native_sources(n)
+    ]
     lines[-1] += ")"
     for u in ugens:
         lines += [
@@ -331,8 +348,10 @@ def faust_controls(info: dict) -> list[dict]:
     (group,) = info["ui"]
     for item in group["items"]:
         if "items" in item:
-            sys.exit(f"{info['name']}: a UI group in a group is not supported; "
-                     "make the controls of the top group flat")
+            sys.exit(
+                f"{info['name']}: a UI group in a group is not supported; "
+                "make the controls of the top group flat"
+            )
     return group["items"]
 
 
@@ -345,8 +364,10 @@ def class_file(info: dict, prefix: str) -> tuple[str, str]:
     Faust JSON description. The class arguments are the audio inputs
     (in0, in1, ...) and then the controls (see faust_controls)."""
     unit = unit_name(info, prefix)
-    controls = [(sc_argument(item["label"]), sc_number(item.get("init", 0)))
-                for item in faust_controls(info)]
+    controls = [
+        (sc_argument(item["label"]), sc_number(item.get("init", 0)))
+        for item in faust_controls(info)
+    ]
     inputs = [f"in{i}" for i in range(info["inputs"])]
     names = ", ".join(inputs + [name for name, _ in controls])
     args = ", ".join(inputs + [f"{name}({default})" for name, default in controls])
@@ -376,7 +397,7 @@ def class_file(info: dict, prefix: str) -> tuple[str, str]:
             "        if(rate == 'audio') {",
             f"            {info['inputs']}.do {{ |i|",
             "                if(inputs.at(i).rate != 'audio') {",
-            "                    ^(\" input at index \" ++ i ++ \" (\" ++ inputs.at(i) ++ \") is not audio rate\")",
+            '                    ^(" input at index " ++ i ++ " (" ++ inputs.at(i) ++ ") is not audio rate")',
             "                };",
             "            };",
             "        };",
@@ -423,26 +444,32 @@ def classmethods_section(info: dict) -> str:
         name = sc_argument(item["label"])
         text = tooltip(item)
         if not text:
-            sys.exit(f"{info['filename']}: the control {item['label']} has no tooltip; "
-                     "its tooltip is the argument text of the help page")
+            sys.exit(
+                f"{info['filename']}: the control {item['label']} has no tooltip; "
+                "its tooltip is the argument text of the help page"
+            )
         lines += [f"ARGUMENT::{name}", schelp_text(text)]
         if item["type"] not in ("button", "checkbox"):
             lines += [f"Range {sc_number(item['min'])} to {sc_number(item['max'])}."]
         lines += [""]
     outputs = info["outputs"]
-    lines += ["returns::" + ("One channel." if outputs == 1 else f"An array of {outputs} channels.")]
+    lines += [
+        "returns::" + ("One channel." if outputs == 1 else f"An array of {outputs} channels.")
+    ]
     return "\n".join(lines) + "\n"
 
 
-def help_page(md2misc, source: Path, unit: str, class_text: str,
-              insertions: dict | None = None) -> str:
+def help_page(
+    md2misc, source: Path, unit: str, class_text: str, insertions: dict | None = None
+) -> str:
     """The help page of the class `unit` from its Markdown file. The
     arguments of the page must be those of the class file (see
     check_help_arguments)."""
     name = source.relative_to(ROOT).as_posix()
     try:
-        page = md2misc.convert_schelp(source.read_text(), metadata={"class": unit},
-                                      insertions=insertions)
+        page = md2misc.convert_schelp(
+            source.read_text(), metadata={"class": unit}, insertions=insertions
+        )
     except md2misc.UnsupportedConstruct as error:
         sys.exit(f"build-sc-static: {error.describe(name)}")
     except md2misc.Md2miscError as error:
@@ -473,11 +500,11 @@ def class_methods(text: str) -> dict[str, list[str]]:
     """The class methods (*name) of a SuperCollider class file and the
     names of their arguments, in order. The arguments are in |...| or after
     `arg` at the start of the method. Comments are not read."""
-    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)
     text = re.sub(r"//[^\n]*", "", text)
     methods = {}
     for method in re.finditer(r"\*([a-z]\w*)\s*\{\s*", text):
-        rest = text[method.end():]
+        rest = text[method.end() :]
         if rest.startswith("|"):
             depth, end = 0, 1
             while end < len(rest) and not (rest[end] == "|" and depth == 0):
@@ -485,11 +512,12 @@ def class_methods(text: str) -> dict[str, list[str]]:
                 end += 1
             arguments = rest[1:end]
         elif re.match(r"arg\b", rest):
-            arguments = rest[3:rest.find(";")]
+            arguments = rest[3 : rest.find(";")]
         else:
             arguments = ""
-        methods[method[1]] = [re.match(r"(?:\.\.\.\s*)?(\w+)", argument)[1]
-                              for argument in split_arguments(arguments)]
+        methods[method[1]] = [
+            re.match(r"(?:\.\.\.\s*)?(\w+)", argument)[1] for argument in split_arguments(arguments)
+        ]
     return methods
 
 
@@ -499,16 +527,18 @@ def check_help_arguments(page: str, methods: dict[str, list[str]]) -> str | None
     of each of them, in the same order, and each class method of the class
     file must have an entry."""
     documented = set()
-    for entry in re.split(r"^METHOD::", page, flags=re.M)[1:]:
+    for entry in re.split(r"^METHOD::", page, flags=re.MULTILINE)[1:]:
         names = [name.strip() for name in entry.split("\n", 1)[0].split(",")]
-        arguments = re.findall(r"^ARGUMENT::(\w+)", entry, re.M)
+        arguments = re.findall(r"^ARGUMENT::(\w+)", entry, re.MULTILINE)
         for name in names:
             if name not in methods:
                 return f"the class file has no class method *{name}"
             for number, (wanted, found) in enumerate(zip_longest(methods[name], arguments), 1):
                 if wanted != found:
-                    return (f"argument {number} of *{name} is {wanted or 'not there'} in the "
-                            f"class file, but {found or 'not there'} in the help page")
+                    return (
+                        f"argument {number} of *{name} is {wanted or 'not there'} in the "
+                        f"class file, but {found or 'not there'} in the help page"
+                    )
             documented.add(name)
     missing = sorted(set(methods) - documented)
     if missing:
@@ -560,16 +590,37 @@ def generate(dest: Path, label: str, kind: str, manifest: Path) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         for u in ugens:
             raw = Path(tmp) / f"{u['class']}-raw.cpp"
-            run("faust", "-a", "supercollider.cpp", "-cn", u["class"], "-ftz", "1",
-                "-I", str(ROOT), str(ROOT / u["dsp"]), "-o", str(raw))
+            run(
+                "faust",
+                "-a",
+                "supercollider.cpp",
+                "-cn",
+                u["class"],
+                "-ftz",
+                "1",
+                "-I",
+                str(ROOT),
+                str(ROOT / u["dsp"]),
+                "-o",
+                str(raw),
+            )
             out = dest / "src" / f"{u['class']}.cpp"
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_text(rewrite.convert(u["class"], raw.read_text()))
 
             # A second faust call for the JSON description, so that the C++
             # call stays the same as before.
-            run("faust", "-json", "-O", tmp, "-o", f"{u['class']}-json.cpp",
-                "-I", str(ROOT), str(ROOT / u["dsp"]))
+            run(
+                "faust",
+                "-json",
+                "-O",
+                tmp,
+                "-o",
+                f"{u['class']}-json.cpp",
+                "-I",
+                str(ROOT),
+                str(ROOT / u["dsp"]),
+            )
             info = json.loads((Path(tmp) / f"{Path(u['dsp']).name}.json").read_text())
             unit, text = class_file(info, u["prefix"])
             out = dest / "classes" / f"{unit}.sc"
@@ -577,8 +628,15 @@ def generate(dest: Path, label: str, kind: str, manifest: Path) -> None:
             out.write_text(text)
             out = dest / "help" / f"{unit}.schelp"
             out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_text(help_page(md2misc, help_source(u), unit, text,
-                                     {"classmethods": classmethods_section(info)}))
+            out.write_text(
+                help_page(
+                    md2misc,
+                    help_source(u),
+                    unit,
+                    text,
+                    {"classmethods": classmethods_section(info)},
+                )
+            )
 
     for header in FAUST_HEADERS:
         out = dest / "include" / header
@@ -613,17 +671,21 @@ def generate(dest: Path, label: str, kind: str, manifest: Path) -> None:
     (dest / "isospin.cmake").write_text(cmake_file(ugens, natives, label))
     (dest / "isospin_sc_static.h").write_text(header_file(ugens, natives, label))
     (dest / "BUILDINFO").write_text(
-        f"kind={kind}\nversion={label}\ncommit={commit}\nfaust={faust_version}\n")
+        f"kind={kind}\nversion={label}\ncommit={commit}\nfaust={faust_version}\n"
+    )
     shutil.copyfile(ROOT / "LICENSE", dest / "LICENSE")
-    listing = "\n".join(f"- `{u['dsp']}`: `src/{u['class']}.cpp`, prefix `{u['prefix']}`"
-                        for u in ugens)
+    listing = "\n".join(
+        f"- `{u['dsp']}`: `src/{u['class']}.cpp`, prefix `{u['prefix']}`" for u in ugens
+    )
     for n in natives:
-        listing += (f"\n- `{n['name']}` (hand-written C++): `src/{n['name']}/`, "
-                    f"load function `{n['load']}`")
+        listing += (
+            f"\n- `{n['name']}` (hand-written C++): `src/{n['name']}/`, load function `{n['load']}`"
+        )
         if n["notice"]:
             listing += f". {n['notice'].strip()}"
-    listing += ("\n\nThe SuperCollider class files are in `classes/`, and their help pages in "
-                "`help/`.")
+    listing += (
+        "\n\nThe SuperCollider class files are in `classes/`, and their help pages in `help/`."
+    )
     notice = NOTICE.format(generated=GENERATED, label=label, ugens=listing)
     if natives:
         notice += NATIVE_NOTICE
@@ -654,6 +716,7 @@ def pack(src: Path, tarball: Path, top: str) -> None:
     input gives the same bytes."""
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w", format=tarfile.PAX_FORMAT) as tar:
+
         def add(name: str, path: Path | None) -> None:
             info = tarfile.TarInfo(name)
             info.mtime = 0
@@ -673,9 +736,11 @@ def pack(src: Path, tarball: Path, top: str) -> None:
         for p in sorted(src.rglob("*")):
             name = f"{top}/{p.relative_to(src).as_posix()}"
             add(name, None if p.is_dir() else p)
-    with open(tarball, "wb") as f:
-        with gzip.GzipFile(filename="", mode="wb", fileobj=f, mtime=0) as gz:
-            gz.write(buf.getvalue())
+    with (
+        open(tarball, "wb") as f,
+        gzip.GzipFile(filename="", mode="wb", fileobj=f, mtime=0) as gz,
+    ):
+        gz.write(buf.getvalue())
 
 
 def main() -> None:
@@ -684,8 +749,11 @@ def main() -> None:
     group.add_argument("--out", type=Path, help="development build into this folder")
     group.add_argument("--tarball", type=Path, help="release tarball into this folder")
     parser.add_argument("--release", metavar="VERSION", help="release version, for example 0.1.0")
-    parser.add_argument("--manifest", type=Path,
-                        help="UGen list for a development build (default: supercollider.toml)")
+    parser.add_argument(
+        "--manifest",
+        type=Path,
+        help="UGen list for a development build (default: supercollider.toml)",
+    )
     args = parser.parse_args()
 
     if args.tarball and not args.release:

@@ -17,10 +17,10 @@ from -4 to 4 samples that gives the smallest residual. It is meaningful only
 when both sides are deterministic (no random values, or the same ones).
 Needs numpy.
 """
+
 import argparse
 import struct
 import sys
-import wave
 
 import numpy as np
 
@@ -35,8 +35,8 @@ def read(path: str) -> tuple[int, np.ndarray]:
         sys.exit(f"compare: {path} is not a WAV file")
     pos, rate, channels, fmt, bits = 12, None, None, None, None
     while pos + 8 <= len(data):
-        tag, size = data[pos:pos + 4], struct.unpack("<I", data[pos + 4:pos + 8])[0]
-        body = data[pos + 8:pos + 8 + size]
+        tag, size = data[pos : pos + 4], struct.unpack("<I", data[pos + 4 : pos + 8])[0]
+        body = data[pos + 8 : pos + 8 + size]
         if tag == b"fmt ":
             fmt, channels, rate = struct.unpack("<HHI", body[:8])
             bits = struct.unpack("<H", body[14:16])[0]
@@ -55,12 +55,13 @@ def centroid(x: np.ndarray, rate: int) -> float:
 
 
 def rms(x: np.ndarray) -> float:
-    return float(np.sqrt(np.mean(x ** 2)))
+    return float(np.sqrt(np.mean(x**2)))
 
 
 def describe(name: str, rate: int, x: np.ndarray, windows: int) -> None:
-    channels = " ".join(f"ch{c} peak {np.abs(x[:, c]).max():.4f} rms {rms(x[:, c]):.4f}"
-                        for c in range(x.shape[1]))
+    channels = " ".join(
+        f"ch{c} peak {np.abs(x[:, c]).max():.4f} rms {rms(x[:, c]):.4f}" for c in range(x.shape[1])
+    )
     print(f"{name}: {channels}")
     mono = x.sum(axis=1)
     parts = np.array_split(mono, windows)
@@ -85,16 +86,18 @@ def main() -> None:
     describe("b", rate_b, b, args.windows)
 
     n = min(len(a), len(b)) - 8
-    ref = rms(a[4:4 + n])
+    ref = rms(a[4 : 4 + n])
     if ref == 0:
         print("null: a is silent")
         return
-    best = min(range(-4, 5), key=lambda lag: rms(a[4:4 + n] - b[4 + lag:4 + lag + n]))
-    residual = rms(a[4:4 + n] - b[4 + best:4 + best + n])
+    best = min(range(-4, 5), key=lambda lag: rms(a[4 : 4 + n] - b[4 + lag : 4 + lag + n]))
+    residual = rms(a[4 : 4 + n] - b[4 + best : 4 + best + n])
     exact = best == 0 and np.array_equal(a[:n], b[:n])
     level = "-inf" if residual == 0 else f"{20 * np.log10(residual / ref):.1f}"
-    print(f"null: residual {level} dB relative to a, with b {best} samples later than a"
-          + ("; the files are the same, bit for bit" if exact else ""))
+    print(
+        f"null: residual {level} dB relative to a, with b {best} samples later than a"
+        + ("; the files are the same, bit for bit" if exact else "")
+    )
 
 
 if __name__ == "__main__":

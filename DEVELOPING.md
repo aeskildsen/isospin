@@ -12,7 +12,7 @@ This document tells you how to build and check isospin, and how to release it. `
 | CMake | 3.16 or later | The loadable plugin |
 | SuperCollider | 3.14 or later (`sclang`, `scsynth`, `supernova`) | The help pages and the plugin load check |
 
-With Nix, `flake.nix` gives a shell with the same Faust, Python and C++ compilers as CI (the same pinned nixpkgs), CMake and `just`. Run `nix develop`, or `nix develop -c <command>` for one command. With direnv and nix-direnv, run `direnv allow` once; the shell then loads when you go into the folder.
+With Nix, `flake.nix` gives a shell with the same Faust, Python and C++ compilers as CI (the same pinned nixpkgs), CMake, ruff and `just`. Run `nix develop`, or `nix develop -c <command>` for one command. With direnv and nix-direnv, run `direnv allow` once; the shell then loads when you go into the folder.
 
 md2misc is a git submodule in `external/md2misc`. Clone with `git clone --recurse-submodules`, or run `git submodule update --init`. md2misc is GPL-3.0; it is a build tool and is not in the release.
 
@@ -24,9 +24,9 @@ The `just` recipes are the same in all repositories of the Flux stack. Run `just
 |---|---|
 | `just check` | The fast check: `check-native.py` for the release UGens without the SuperPos fuzz test, and the help pages |
 | `just test` | The CI checks: `check-native.py` for the release list and for the test list, and `check-help.py` |
-| `just lint` | actionlint |
+| `just lint` | actionlint, then ruff (`ruff check` and `ruff format --check`, settings in `ruff.toml`). `just lint correct` fixes and formats first. clang-tidy runs in `check` and `test` |
 | `just build` | A development build of the static UGen sources into `build/sc-static` |
-| `just release <x.y.z>` | Makes the annotated tag `v<x.y.z>` |
+| `just release <x.y.z>` | Makes the annotated tag `v<x.y.z>`, after it checks the working tree, the branch, `CHANGELOG.md` and the tags on `origin` |
 | `just sc-plugin` | Builds the loadable plugin into `build/sc-plugin/isospin`, and loads and renders it in scsynth and supernova |
 | `just sc-install` | Links `build/sc-plugin/isospin` into your SuperCollider user extension folder |
 | `just fuzz [seconds]` | A long run of the libFuzzer targets of the release list (default 600 s each) |
@@ -92,6 +92,6 @@ The workflow `.github/workflows/check.yml` runs both checks on each pull request
 
 ## Release
 
-Push a tag `v<version>` to release: `just release <x.y.z>` makes it. The workflow `.github/workflows/release.yml` builds `isospin-sc-static-<version>.tar.gz` with Faust from a pinned nixpkgs, builds the plugin zips from it, and attaches all of them and their `.sha256` files to a GitHub release. [flux-engine](https://github.com/aeskildsen/flux-engine) takes its UGens from these releases: its Track workflow opens a bump pull request within a day.
+Before a release, move the lines of `## [Unreleased]` in `CHANGELOG.md` to a new section `## [<x.y.z>] - <date>`, add its link at the end of the file, and merge this change. Then push a tag `v<version>` to release: `just release <x.y.z>` makes it on `main`, and stops when `CHANGELOG.md` has no section for the version. The workflow `.github/workflows/release.yml` builds `isospin-sc-static-<version>.tar.gz` with Faust from a pinned nixpkgs, builds the plugin zips from it, and attaches all of them and their `.sha256` files to a GitHub release. [flux-engine](https://github.com/aeskildsen/flux-engine) takes its UGens from these releases: its Track workflow opens a bump pull request within a day.
 
 The nixpkgs pin that gives Faust is in `flake.nix`, `.github/workflows/check.yml`, `.github/workflows/sc-plugin.yml` and flux-engine's `Containerfile`. Change them together: a new Faust can change the generated sources.

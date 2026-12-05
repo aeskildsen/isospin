@@ -33,6 +33,7 @@ You can also paste `woodbar.dsp` and `wood.lib` into the [Faust IDE](https://fau
 ## Documentation
 
 - The help page of each UGen, in Markdown next to its source: [`woodbar.md`](woodbar.md), [`native/superpos/IsoSuperPos.md`](native/superpos/IsoSuperPos.md), [`native/superpos/IsoSuperPosLive.md`](native/superpos/IsoSuperPosLive.md), [`native/pulsar/IsoPulsar.md`](native/pulsar/IsoPulsar.md)
+- [`CHANGELOG.md`](CHANGELOG.md): the changes in each release
 - [`DEVELOPING.md`](DEVELOPING.md): the toolchain, the `just` recipes, the builds, the checks and the release
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): names, and the tests of hand-written UGens
 

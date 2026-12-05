@@ -60,6 +60,8 @@
                 clang
                 clang-tools
                 cmake
+                # ruff checks and formats the Python scripts (just lint).
+                ruff
               ]
               ++ (if tailorPkgs ? tailor then [ tailorPkgs.tailor ] else [ ]);
             # The setup hook of clang sets CC and CXX to Clang. Keep GCC as the

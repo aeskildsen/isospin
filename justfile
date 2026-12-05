@@ -1,4 +1,6 @@
 # Requires just 1.23.0 or later.
+# The release recipe below replaces the release recipe of just/tailor.just.
+set allow-duplicate-recipes
 import 'just/loader.just'
 
 # List available recipes
@@ -28,3 +30,34 @@ fuzz seconds="600":
 # Mutation testing of one hand-written UGen with Mull in a throwaway container (see tools/mutation/README.md)
 mutation name workers="":
     bash tools/mutation/mutation.sh {{name}} {{workers}}
+
+# Create a local release tag with just release <x.y.z>, after the checks of the version, the working tree and CHANGELOG.md
+release $VERSION:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    fail() { echo "Error: $*" >&2; exit 1; }
+
+    [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+        || fail "VERSION must be in format x.y.z (e.g., 0.1.0)"
+
+    # The tag must match the source files, so the checkout must be clean.
+    [[ -z "$(git status --porcelain)" ]] || fail "Working directory is not clean"
+
+    branch="$(git branch --show-current)"
+    [[ "${branch}" == main ]] || fail "Release from main, not from ${branch:-a detached HEAD}"
+
+    grep -qF "## [${VERSION}] - " CHANGELOG.md \
+        || fail "CHANGELOG.md has no section for ${VERSION}"
+
+    ! git show-ref --tags --verify --quiet "refs/tags/v${VERSION}" \
+        || fail "Tag v${VERSION} already exists"
+    # A local clone can miss tags that were pushed from another clone.
+    [[ -z "$(git ls-remote --tags origin "refs/tags/v${VERSION}")" ]] \
+        || fail "Tag v${VERSION} already exists on origin"
+
+    git tag -a "v${VERSION}" -m "v${VERSION}"
+    echo "Tag v${VERSION} created on $(git rev-parse --short HEAD)"
+    echo ""
+    echo "To publish the release:"
+    echo "  git push origin v${VERSION}"

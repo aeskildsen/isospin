@@ -1,0 +1,6 @@
+# ruff for the Python scripts and tools (just lint). Python 3.11 is the oldest
+# version that the scripts support. The submodules and the build output are
+# not ours.
+target-version = "py311"
+line-length = 100
+extend-exclude = ["external", "build"]
