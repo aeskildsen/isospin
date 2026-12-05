@@ -73,6 +73,7 @@ Needs faust, GCC (GXX, default g++) and Clang 20 or later (CLANGXX, default
 clang++) with their sanitizers, clang-tidy (CLANG_TIDY, default clang-tidy),
 and Python 3.11 or later.
 """
+
 import argparse
 import importlib.util
 import os
@@ -112,11 +113,21 @@ TEST_WARNINGS = NATIVE_WARNINGS
 
 # float-cast-overflow (a float to int conversion of a value out of range, NaN
 # included) is not in GCC's "undefined" group.
-SANITIZERS = ["-fsanitize=address,undefined,float-cast-overflow", "-fno-sanitize-recover=all",
-              "-fno-omit-frame-pointer", "-g", "-O1"]
+SANITIZERS = [
+    "-fsanitize=address,undefined,float-cast-overflow",
+    "-fno-sanitize-recover=all",
+    "-fno-omit-frame-pointer",
+    "-g",
+    "-O1",
+]
 REALTIME_SANITIZER = ["-fsanitize=realtime", "-fno-omit-frame-pointer", "-g", "-O1"]
-FUZZER = ["-fsanitize=fuzzer,address,undefined,float-cast-overflow", "-fno-sanitize-recover=all",
-          "-fno-omit-frame-pointer", "-g", "-O1"]
+FUZZER = [
+    "-fsanitize=fuzzer,address,undefined,float-cast-overflow",
+    "-fno-sanitize-recover=all",
+    "-fno-omit-frame-pointer",
+    "-g",
+    "-O1",
+]
 
 # The assertions of the hardened standard library (libstdc++, which GCC and
 # Clang use on Linux), for the test programs and the fuzz targets.
@@ -135,7 +146,9 @@ class Compiler:
         self.command = command
         # The warnings that the wrapper sources do not get (see the top of
         # this file). Clang does not know -Wno-maybe-uninitialized.
-        self.plugin_warnings = CORE_WARNINGS + ["-Wno-sign-conversion", "-Wno-uninitialized"] + plugin_extra
+        self.plugin_warnings = (
+            CORE_WARNINGS + ["-Wno-sign-conversion", "-Wno-uninitialized"] + plugin_extra
+        )
         # Warnings for all hand-written sources.
         self.extra = extra
 
@@ -147,7 +160,10 @@ def gcc(command: list[str]) -> Compiler:
 def clang(command: list[str]) -> Compiler:
     # The Nix wrapper of Clang adds linker options also to a compile-only
     # command; Clang warns that they are not used.
-    return Compiler("clang", command, [], ["-Wfunction-effects", "-Wno-unused-command-line-argument"])
+    return Compiler(
+        "clang", command, [], ["-Wfunction-effects", "-Wno-unused-command-line-argument"]
+    )
+
 
 STOCK_LOAD = """\
 // A loadable scsynth plugin with all UGens of the build.
@@ -190,8 +206,14 @@ def run(args: list[str], **kwargs) -> None:
 class Variant:
     """One way to compile the UGen sources: a header set and its defines."""
 
-    def __init__(self, name: str, system_includes: list[Path], defines: list[str], load: str,
-                 check_init: bool):
+    def __init__(
+        self,
+        name: str,
+        system_includes: list[Path],
+        defines: list[str],
+        load: str,
+        check_init: bool,
+    ):
         self.name = name
         self.system_includes = system_includes
         self.defines = defines
@@ -209,15 +231,25 @@ def check_static_init(objects: list[Path]) -> None:
     be compiled with -O0 -fno-builtin: with optimisation, GCC computes some
     values at compile time (std::acos(-1.)) that Emscripten does not."""
     for obj in objects:
-        symbols = subprocess.run(["nm", str(obj)], check=True, capture_output=True, text=True).stdout
+        symbols = subprocess.run(
+            ["nm", str(obj)], check=True, capture_output=True, text=True
+        ).stdout
         if "_GLOBAL__sub_I_" in symbols:
-            sys.exit(f"check-native: FAIL: {obj.name} needs dynamic initialisation of a "
-                     "namespace-scope or static variable; SuperSonic's web build does not run it "
-                     "(use constexpr values)")
+            sys.exit(
+                f"check-native: FAIL: {obj.name} needs dynamic initialisation of a "
+                "namespace-scope or static variable; SuperSonic's web build does not run it "
+                "(use constexpr values)"
+            )
 
 
-def compile_variant(compiler: Compiler, variant: Variant, out: Path, work: Path,
-                    ugens: list[dict], natives: list[dict]) -> None:
+def compile_variant(
+    compiler: Compiler,
+    variant: Variant,
+    out: Path,
+    work: Path,
+    ugens: list[dict],
+    natives: list[dict],
+) -> None:
     label = f"{variant.name} ({compiler.name})"
     print(f"== {label}: compile and link", flush=True)
     obj_dir = work / f"{variant.name}-{compiler.name}"
@@ -231,8 +263,16 @@ def compile_variant(compiler: Compiler, variant: Variant, out: Path, work: Path,
 
     for u in ugens:
         obj = obj_dir / f"{u['class']}.o"
-        run(base + [f"-I{out / 'include'}", f'-DSC_FAUST_PREFIX="{u["prefix"]}"',
-                    str(out / "src" / f"{u['class']}.cpp"), "-o", str(obj)])
+        run(
+            base
+            + [
+                f"-I{out / 'include'}",
+                f'-DSC_FAUST_PREFIX="{u["prefix"]}"',
+                str(out / "src" / f"{u['class']}.cpp"),
+                "-o",
+                str(obj),
+            ]
+        )
         objects.append(obj)
 
     for n in natives:
@@ -241,30 +281,56 @@ def compile_variant(compiler: Compiler, variant: Variant, out: Path, work: Path,
         for rel, warnings in sources:
             obj = obj_dir / n["name"] / (rel.replace("/", "_") + ".o")
             obj.parent.mkdir(parents=True, exist_ok=True)
-            run(base + warnings + compiler.extra
-                + [f"-I{out / 'include'}", f"-I{out / 'src' / n['name']}",
-                   str(out / "src" / n["name"] / rel), "-o", str(obj)])
+            run(
+                base
+                + warnings
+                + compiler.extra
+                + [
+                    f"-I{out / 'include'}",
+                    f"-I{out / 'src' / n['name']}",
+                    str(out / "src" / n["name"] / rel),
+                    "-o",
+                    str(obj),
+                ]
+            )
             objects.append(obj)
             if not variant.check_init:
                 continue
             # A second object without optimisation, for check_static_init.
             plain = obj.with_suffix(".O0.o")
-            run([a for a in base if a != "-O2"] + ["-O0", "-fno-builtin"]
-                + [f"-I{out / 'include'}", f"-I{out / 'src' / n['name']}",
-                   str(out / "src" / n["name"] / rel), "-o", str(plain)])
+            run(
+                [a for a in base if a != "-O2"]
+                + ["-O0", "-fno-builtin"]
+                + [
+                    f"-I{out / 'include'}",
+                    f"-I{out / 'src' / n['name']}",
+                    str(out / "src" / n["name"] / rel),
+                    "-o",
+                    str(plain),
+                ]
+            )
             native_objects.append(plain)
 
     load_src = obj_dir / "isospin_load.cpp"
     load_src.write_text(variant.load)
     load_obj = obj_dir / "isospin_load.o"
-    run(base + compiler.plugin_warnings + compiler.extra + [f"-I{out}", str(load_src), "-o", str(load_obj)])
+    run(
+        base
+        + compiler.plugin_warnings
+        + compiler.extra
+        + [f"-I{out}", str(load_src), "-o", str(load_obj)]
+    )
     objects.append(load_obj)
 
     check_static_init(native_objects)
 
     library = obj_dir / "isospin.so"
-    run(cxx + ["-shared", "-Wl,--no-undefined", "-o", str(library)]
-        + [str(o) for o in objects] + ["-lm"])
+    run(
+        cxx
+        + ["-shared", "-Wl,--no-undefined", "-o", str(library)]
+        + [str(o) for o in objects]
+        + ["-lm"]
+    )
     print(f"OK: {label}: {library}", flush=True)
 
 
@@ -274,8 +340,17 @@ def build_test(compiler: Compiler, flags: list[str], n: dict, source: str, exe: 
     folder = ROOT / n["dir"]
     exe.parent.mkdir(parents=True, exist_ok=True)
     sources = [str(folder / rel) for rel in n["core"]] + [str(folder / source)]
-    run(compiler.command + ["-std=c++17"] + flags + HARDENING + TEST_WARNINGS + compiler.extra
-        + [f"-I{folder}", f"-I{NATIVE_INCLUDE}"] + sources + ["-o", str(exe)])
+    run(
+        compiler.command
+        + ["-std=c++17"]
+        + flags
+        + HARDENING
+        + TEST_WARNINGS
+        + compiler.extra
+        + [f"-I{folder}", f"-I{NATIVE_INCLUDE}"]
+        + sources
+        + ["-o", str(exe)]
+    )
 
 
 def sanitizer_env() -> dict:
@@ -286,8 +361,9 @@ def sanitizer_env() -> dict:
     return env
 
 
-def run_tests(compiler: Compiler, flags: list[str], kind: str, work: Path, natives: list[dict],
-              skip: set[str]) -> int:
+def run_tests(
+    compiler: Compiler, flags: list[str], kind: str, work: Path, natives: list[dict], skip: set[str]
+) -> int:
     count = 0
     for n in natives:
         for test in n["tests"]:
@@ -315,13 +391,22 @@ def run_fuzz(compiler: Compiler, work: Path, natives: list[dict], seconds: int) 
             keep = ROOT / "build" / "fuzz" / name
             corpus = keep / "corpus"
             corpus.mkdir(parents=True, exist_ok=True)
-            args = [str(exe), f"-max_total_time={seconds}", "-timeout=10", "-rss_limit_mb=2048",
-                    "-print_final_stats=1", f"-artifact_prefix={keep}/", str(corpus)]
+            args = [
+                str(exe),
+                f"-max_total_time={seconds}",
+                "-timeout=10",
+                "-rss_limit_mb=2048",
+                "-print_final_stats=1",
+                f"-artifact_prefix={keep}/",
+                str(corpus),
+            ]
             print("+", shlex.join(args), flush=True)
             result = subprocess.run(args, env=sanitizer_env(), check=False)
             if result.returncode != 0:
-                sys.exit(f"check-native: FAIL: {target} found an input that fails; it is in {keep}/ "
-                         f"(run {name} with that file to see the fault again)")
+                sys.exit(
+                    f"check-native: FAIL: {target} found an input that fails; it is in {keep}/ "
+                    f"(run {name} with that file to see the fault again)"
+                )
             count += 1
     return count
 
@@ -330,8 +415,13 @@ def system_includes(compiler: Compiler) -> list[str]:
     """The folders that the compiler searches for <...> headers. clang-tidy
     does not always find the C++ standard library headers alone (for example
     in a Nix shell with GCC and Clang); it gets these folders."""
-    result = subprocess.run(compiler.command + ["-x", "c++", "-std=c++17", "-E", "-v", "-"],
-                            input="", capture_output=True, text=True, check=True)
+    result = subprocess.run(
+        compiler.command + ["-x", "c++", "-std=c++17", "-E", "-v", "-"],
+        input="",
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     folders, inside = [], False
     for line in result.stderr.splitlines():
         if line.startswith("#include <...> search starts here:"):
@@ -353,9 +443,14 @@ def run_tidy(tidy: list[str], compiler: Compiler, sc_include: Path, natives: lis
         folder = ROOT / n["dir"]
         sources = [str(folder / rel) for rel in n["core"] + n["plugin"]]
         print(f"== {n['name']}: clang-tidy", flush=True)
-        run(tidy + ["--quiet", f"--config-file={ROOT / '.clang-tidy'}"] + sources
+        run(
+            tidy
+            + ["--quiet", f"--config-file={ROOT / '.clang-tidy'}"]
+            + sources
             + ["--", "-std=c++17", f"-I{folder}", f"-I{NATIVE_INCLUDE}"]
-            + [f"-isystem{sc_include / s}" for s in STOCK_INCLUDES] + system)
+            + [f"-isystem{sc_include / s}" for s in STOCK_INCLUDES]
+            + system
+        )
         files += len(sources)
     return files
 
@@ -364,8 +459,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--sc-include", type=Path, required=True)
     parser.add_argument("--supersonic", type=Path, required=True)
-    parser.add_argument("--manifest", type=Path,
-                        default=ROOT / "tests" / "fixtures" / "supercollider.toml")
+    parser.add_argument(
+        "--manifest", type=Path, default=ROOT / "tests" / "fixtures" / "supercollider.toml"
+    )
     parser.add_argument("--work", type=Path)
     parser.add_argument("--skip-test", action="append", default=[], metavar="PATH")
     parser.add_argument("--fuzz-time", type=int, default=30, metavar="SECONDS")
@@ -379,40 +475,63 @@ def main() -> None:
     if not (scsynth / "synth" / "include" / "plugin_interface").is_dir():
         sys.exit(f"check-native: {args.supersonic} is not a SuperSonic source tree")
 
-    compilers = [gcc(shlex.split(os.environ.get("GXX", "g++"))),
-                 clang(shlex.split(os.environ.get("CLANGXX", "clang++")))]
+    compilers = [
+        gcc(shlex.split(os.environ.get("GXX", "g++"))),
+        clang(shlex.split(os.environ.get("CLANGXX", "clang++"))),
+    ]
     tidy = shlex.split(os.environ.get("CLANG_TIDY", "clang-tidy"))
     build = load_build_script()
     manifest = args.manifest.resolve()
     ugens, natives = build.read_manifest(manifest)
     unknown = set(args.skip_test) - {t for n in natives for t in n["tests"]}
     if unknown:
-        sys.exit(f"check-native: --skip-test names no test in {manifest}: {', '.join(sorted(unknown))}")
+        sys.exit(
+            f"check-native: --skip-test names no test in {manifest}: {', '.join(sorted(unknown))}"
+        )
 
     with tempfile.TemporaryDirectory() as tmp:
         work = (args.work or Path(tmp)).resolve()
         out = work / "out"
         print(f"== Development build of {manifest}", flush=True)
-        run([sys.executable, "-I", str(ROOT / "scripts" / "build-sc-static.py"),
-             "--out", str(out), "--manifest", str(manifest)])
+        run(
+            [
+                sys.executable,
+                "-I",
+                str(ROOT / "scripts" / "build-sc-static.py"),
+                "--out",
+                str(out),
+                "--manifest",
+                str(manifest),
+            ]
+        )
 
-        stock = Variant("stock", [sc_include / s for s in STOCK_INCLUDES], [], STOCK_LOAD,
-                        check_init=False)
-        guest = Variant("supersonic", [scsynth / s for s in GUEST_INCLUDES],
-                        GUEST_DEFINES, GUEST_LOAD, check_init=True)
+        stock = Variant(
+            "stock", [sc_include / s for s in STOCK_INCLUDES], [], STOCK_LOAD, check_init=False
+        )
+        guest = Variant(
+            "supersonic",
+            [scsynth / s for s in GUEST_INCLUDES],
+            GUEST_DEFINES,
+            GUEST_LOAD,
+            check_init=True,
+        )
         for compiler in compilers:
             for variant in (stock, guest):
                 compile_variant(compiler, variant, out, work, ugens, natives)
 
         gnu, llvm = compilers
         skip = set(args.skip_test)
-        tests = run_tests(gnu, SANITIZERS, "AddressSanitizer and UndefinedBehaviorSanitizer", work, natives, skip)
+        tests = run_tests(
+            gnu, SANITIZERS, "AddressSanitizer and UndefinedBehaviorSanitizer", work, natives, skip
+        )
         tests += run_tests(llvm, REALTIME_SANITIZER, "RealtimeSanitizer", work, natives, skip)
         fuzz = run_fuzz(llvm, work, natives, args.fuzz_time) if args.fuzz_time > 0 else 0
         tidy_files = run_tidy(tidy, llvm, sc_include, natives)
 
-    print(f"check-native: OK ({len(ugens)} Faust UGens, {len(natives)} hand-written "
-          f"UGens, {tests} test runs, {fuzz} fuzz targets, clang-tidy on {tidy_files} files)")
+    print(
+        f"check-native: OK ({len(ugens)} Faust UGens, {len(natives)} hand-written "
+        f"UGens, {tests} test runs, {fuzz} fuzz targets, clang-tidy on {tidy_files} files)"
+    )
 
 
 if __name__ == "__main__":

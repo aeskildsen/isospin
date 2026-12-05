@@ -10,6 +10,7 @@ it. The last report alone is not sufficient: Mull's cache keeps only the
 killed mutants, so a later program runs a timed-out mutant again and can
 report it as survived.
 """
+
 import json
 import sys
 
@@ -40,4 +41,6 @@ with open(survivors_path, "w") as out:
 total = len(caught)
 killed = total - len(left)
 score = 100 * killed / total if total else 100
-print(f"Mutants: {total}; killed or timed out: {killed}; survived: {len(left)}; score: {score:.0f} %")
+print(
+    f"Mutants: {total}; killed or timed out: {killed}; survived: {len(left)}; score: {score:.0f} %"
+)

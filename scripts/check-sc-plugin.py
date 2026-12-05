@@ -28,6 +28,7 @@ Usage:
     --supernova  The supernova program (default: supernova on PATH). Without
                  it, the check renders with scsynth only and says so.
 """
+
 import argparse
 import array
 import os
@@ -143,7 +144,9 @@ def main() -> None:
     sclang = find(args.sclang, "sclang")
     scsynth = find(args.scsynth, "scsynth")
     if not sclang or not scsynth:
-        sys.exit("check-sc-plugin: FAIL (needs sclang and scsynth; use --sclang, --scsynth or PATH)")
+        sys.exit(
+            "check-sc-plugin: FAIL (needs sclang and scsynth; use --sclang, --scsynth or PATH)"
+        )
     servers = [("scsynth", scsynth)]
     supernova = find(args.supernova, "supernova")
     if supernova:
@@ -155,8 +158,13 @@ def main() -> None:
         tmp = Path(tmp)
         data = tmp / "data"
         home = tmp / "home"
-        env = dict(os.environ, HOME=str(home), XDG_DATA_HOME=str(data),
-                   XDG_CONFIG_HOME=str(data), LOCALAPPDATA=str(data))
+        env = dict(
+            os.environ,
+            HOME=str(home),
+            XDG_DATA_HOME=str(data),
+            XDG_CONFIG_HOME=str(data),
+            LOCALAPPDATA=str(data),
+        )
         # sclang starts Qt. On Linux, the offscreen platform needs no display.
         # The macOS build of SuperCollider has only the cocoa platform.
         if sys.platform.startswith("linux"):
@@ -180,25 +188,45 @@ def main() -> None:
         runner = tmp / "runner.scd"
         runner.write_text(RUNNER.replace("%SCRIPT%", str(script)))
         try:
-            done = subprocess.run(sclang_cmd + [str(runner)], env=env, stdin=subprocess.DEVNULL,
-                                  capture_output=True, text=True, timeout=TIMEOUT,
-                                  check=False)
+            done = subprocess.run(
+                sclang_cmd + [str(runner)],
+                env=env,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=TIMEOUT,
+                check=False,
+            )
         except subprocess.TimeoutExpired as error:
-            text = "".join(s.decode(errors="replace") if isinstance(s, bytes) else (s or "")
-                           for s in (error.stdout, error.stderr))
+            text = "".join(
+                s.decode(errors="replace") if isinstance(s, bytes) else (s or "")
+                for s in (error.stdout, error.stderr)
+            )
             sys.exit(f"{text[-3000:]}\ncheck-sc-plugin: FAIL (sclang did not stop in {TIMEOUT} s)")
         text = done.stdout + done.stderr
         missing = [u for u in UGENS if not (tmp / f"{u}.osc").is_file()]
         if "check-sc-plugin: sclang-error" in text or missing:
-            sys.exit(f"{text[-3000:]}\ncheck-sc-plugin: FAIL (sclang wrote no score for "
-                     f"{', '.join(missing) or 'all UGens'})")
+            sys.exit(
+                f"{text[-3000:]}\ncheck-sc-plugin: FAIL (sclang wrote no score for "
+                f"{', '.join(missing) or 'all UGens'})"
+            )
 
         failures = []
         for server, program in servers:
             for ugen in UGENS:
                 out = tmp / f"{server}-{ugen}.wav"
-                cmd = [program, "-N", str(tmp / f"{ugen}.osc"), "_", str(out),
-                       str(SAMPLE_RATE), "WAV", "int16", "-o", "2"]
+                cmd = [
+                    program,
+                    "-N",
+                    str(tmp / f"{ugen}.osc"),
+                    "_",
+                    str(out),
+                    str(SAMPLE_RATE),
+                    "WAV",
+                    "int16",
+                    "-o",
+                    "2",
+                ]
                 if explicit:
                     # The macOS application has the plugins of the server
                     # next to it, in plugins/.
@@ -207,23 +235,34 @@ def main() -> None:
                         sys.exit(f"check-sc-plugin: FAIL (no plugin folder {stock})")
                     cmd += ["-U", f"{stock}{os.pathsep}{ext / 'plugins'}"]
                 try:
-                    run = subprocess.run(cmd, env=env, stdin=subprocess.DEVNULL, capture_output=True,
-                                         text=True, timeout=TIMEOUT, check=False)
+                    run = subprocess.run(
+                        cmd,
+                        env=env,
+                        stdin=subprocess.DEVNULL,
+                        capture_output=True,
+                        text=True,
+                        timeout=TIMEOUT,
+                        check=False,
+                    )
                 except subprocess.TimeoutExpired:
                     failures.append(f"{server} {ugen}: no end in {TIMEOUT} s")
                     continue
                 log = run.stdout + run.stderr
                 errors = [line for line in log.splitlines() if any(e in line for e in ERRORS)]
                 if run.returncode != 0 or errors or not out.is_file():
-                    failures.append(f"{server} {ugen}: exit code {run.returncode}\n" + "\n".join(
-                        errors or log.splitlines()[-20:]))
+                    failures.append(
+                        f"{server} {ugen}: exit code {run.returncode}\n"
+                        + "\n".join(errors or log.splitlines()[-20:])
+                    )
                     continue
                 level = peaks(out)
                 quiet = [c for c, p in enumerate(level) if p < MIN_PEAK]
                 if quiet:
                     failures.append(f"{server} {ugen}: no sound in channel {quiet} (peaks {level})")
                     continue
-                print(f"OK: {server} {ugen}: peaks {', '.join(f'{p:.3f}' for p in level)}", flush=True)
+                print(
+                    f"OK: {server} {ugen}: peaks {', '.join(f'{p:.3f}' for p in level)}", flush=True
+                )
 
     if failures:
         sys.exit("\n".join(failures) + "\ncheck-sc-plugin: FAIL")

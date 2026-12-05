@@ -40,6 +40,7 @@ On macOS, the plugin is one universal binary for arm64 and x86_64.
 Needs CMake 3.16 or later, a C++17 compiler and Python 3.11.4 or later. Makes
 no network access.
 """
+
 import argparse
 import platform
 import shutil
@@ -123,18 +124,36 @@ def main() -> None:
     build = args.build.resolve()
     if args.static is None:
         static = ROOT / "build" / "sc-static"
-        run([sys.executable, "-I", str(ROOT / "scripts" / "build-sc-static.py"), "--out", str(static)])
+        run(
+            [
+                sys.executable,
+                "-I",
+                str(ROOT / "scripts" / "build-sc-static.py"),
+                "--out",
+                str(static),
+            ]
+        )
     elif args.static.is_file():
         static = unpack(args.static.resolve(), build / "static")
     else:
         static = args.static.resolve()
     info = read_buildinfo(static)
 
-    configure = ["cmake", "-S", str(ROOT / "sc-plugin"), "-B", str(build / "cmake"),
-                 f"-DISOSPIN_SC_STATIC={static}", f"-DSC_INCLUDE={sc_include}",
-                 f"-DISOSPIN_SUPERNOVA={'OFF' if args.no_supernova else 'ON'}"]
+    configure = [
+        "cmake",
+        "-S",
+        str(ROOT / "sc-plugin"),
+        "-B",
+        str(build / "cmake"),
+        f"-DISOSPIN_SC_STATIC={static}",
+        f"-DSC_INCLUDE={sc_include}",
+        f"-DISOSPIN_SUPERNOVA={'OFF' if args.no_supernova else 'ON'}",
+    ]
     if sys.platform == "darwin":
-        configure += ["-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64", "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0"]
+        configure += [
+            "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64",
+            "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0",
+        ]
     run(configure)
     run(["cmake", "--build", str(build / "cmake"), "--config", "Release", "--parallel"])
 
