@@ -255,7 +255,7 @@ def compile_variant(
     obj_dir = work / f"{variant.name}-{compiler.name}"
     obj_dir.mkdir(parents=True, exist_ok=True)
     cxx = compiler.command
-    base = cxx + ["-std=c++17", "-O2", "-fPIC", "-c"]
+    base = cxx + ["-std=c++20", "-O2", "-fPIC", "-c"]
     base += [f"-isystem{p}" for p in variant.system_includes]
     base += [f"-D{d}" for d in variant.defines]
     objects = []
@@ -342,7 +342,7 @@ def build_test(compiler: Compiler, flags: list[str], n: dict, source: str, exe: 
     sources = [str(folder / rel) for rel in n["core"]] + [str(folder / source)]
     run(
         compiler.command
-        + ["-std=c++17"]
+        + ["-std=c++20"]
         + flags
         + HARDENING
         + TEST_WARNINGS
@@ -416,7 +416,7 @@ def system_includes(compiler: Compiler) -> list[str]:
     does not always find the C++ standard library headers alone (for example
     in a Nix shell with GCC and Clang); it gets these folders."""
     result = subprocess.run(
-        compiler.command + ["-x", "c++", "-std=c++17", "-E", "-v", "-"],
+        compiler.command + ["-x", "c++", "-std=c++20", "-E", "-v", "-"],
         input="",
         capture_output=True,
         text=True,
@@ -447,7 +447,7 @@ def run_tidy(tidy: list[str], compiler: Compiler, sc_include: Path, natives: lis
             tidy
             + ["--quiet", f"--config-file={ROOT / '.clang-tidy'}"]
             + sources
-            + ["--", "-std=c++17", f"-I{folder}", f"-I{NATIVE_INCLUDE}"]
+            + ["--", "-std=c++20", f"-I{folder}", f"-I{NATIVE_INCLUDE}"]
             + [f"-isystem{sc_include / s}" for s in STOCK_INCLUDES]
             + system
         )
