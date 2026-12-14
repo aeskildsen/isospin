@@ -35,11 +35,11 @@ eval "$(python3 -I /src/tools/mutation/ugen.py /src "$name")"
 	echo "  - '^$(printf '%s' "$DIR" | sed 's/[.]/\\./g')/[^/]*\\.h\$'"
 } >mull.yml
 
-flags=(-std=c++17 -O1 -g -grecord-command-line -fpass-plugin=/usr/lib/mull-ir-frontend-20
+flags=(-std=c++20 -O1 -g -grecord-command-line -fpass-plugin=/usr/lib/mull-ir-frontend-20
 	-I"$DIR" -I/src/native/include)
 core_objects=()
 # Not mutated: the getenv() that keeps its results (see getenv_cache.cpp).
-clang++-20 -std=c++17 -O2 -c /src/tools/mutation/getenv_cache.cpp -o build/getenv_cache.o
+clang++-20 -std=c++20 -O2 -c /src/tools/mutation/getenv_cache.cpp -o build/getenv_cache.o
 core_objects+=(build/getenv_cache.o)
 for core in "${CORE[@]}"; do
 	obj="build/core_$(basename "$core").o"

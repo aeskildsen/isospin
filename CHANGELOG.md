@@ -12,6 +12,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- The loadable plugin, the build checks and the mutation tests use C++20 (was C++17). The flux-engine build already used C++20.
 - `IsoPulsar` help: a NaN or infinite `energy` gives silence, and the wobble range is given correctly.
 - SuperPos source comments: two behaviours that are kept on purpose (the second trigger of `wrapTrigger` for a phase below -1, and the first grain of the live source at position 0).
 - `just lint` also runs ruff on the Python scripts and tools. The dev shell has ruff.
